@@ -1,0 +1,52 @@
+1. Bench of init_model.m: 360 W from 0, 1 kW from 0.15 s, tc 25 ns, dead time 200 ns, Ceq_ac 1.0 nF
+   run 23 s, diode iterations per step 1.026 (max 3)
+  360 W, 0.11-0.15 s                 Pin   380.5 W  Pout   360.4 W  eta 0.9473  PF 0.9702  THD 16.4 % (h3 13.6 %, h5  7.0 %)  I1 2.49 A  Vdc 60.04 V  pk-pk 0.98 V (100 Hz 0.75 V pk-pk)  |iLk| max 10.9 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 2.4 % (0.02-0.08 pi); S3/S4 0.1 % (0.01-0.01 pi); S5/S6 19.7 % (0.40-0.50 pi)
+    mode 2 over the whole period
+  1 kW, 0.26-0.30 s                  Pin  1050.8 W  Pout   995.9 W  eta 0.9478  PF 0.9946  THD  7.0 % (h3  2.6 %, h5  2.8 %)  I1 6.77 A  Vdc 59.87 V  pk-pk 2.34 V (100 Hz 1.88 V pk-pk)  |iLk| max 20.5 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 17.3 % (0.02-0.33 pi); S3/S4 0.0 %; S5/S6 0.0 %
+    mode 1 from 45.0 deg after the zero crossing to the same angle before the next one
+  step: vdc min 55.99 V at 0.1728 s; half-period average min 56.99 V at 0.1700 s
+    t 0.149 s: A 0.0259, vdc after the notch 59.99 V
+    t 0.160 s: A 0.0619, vdc after the notch 57.50 V
+    t 0.170 s: A 0.0780, vdc after the notch 56.96 V
+    t 0.180 s: A 0.0835, vdc after the notch 57.24 V
+    t 0.200 s: A 0.0848, vdc after the notch 58.23 V
+    t 0.250 s: A 0.0822, vdc after the notch 59.58 V
+    t 0.290 s: A 0.0814, vdc after the notch 59.89 V
+
+2. Steady state, windows 0.06-0.10 s (start at the load, A0 from it)
+ 1 kW:
+  base (Ceq_ac 1.0 nF, dead time 200 ns) Pin  1048.0 W  Pout  1000.0 W  eta 0.9543  PF 0.9941  THD  7.1 % (h3  2.5 %, h5  2.8 %)  I1 6.75 A  Vdc 60.00 V  pk-pk 2.20 V (100 Hz 1.84 V pk-pk)  |iLk| max 20.7 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 17.0 % (0.02-0.33 pi); S3/S4 0.0 %; S5/S6 0.0 %
+    mode 1 from 45.4 deg after the zero crossing to the same angle before the next one
+  Ceq_ac 4.1 nF (Fig. 7 margin)      Pin  1044.1 W  Pout  1002.5 W  eta 0.9602  PF 0.9957  THD  6.2 % (h3  3.4 %, h5  2.4 %)  I1 6.73 A  Vdc 60.07 V  pk-pk 2.05 V (100 Hz 1.72 V pk-pk)  |iLk| max 21.6 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 1.1 % (0.02-0.04 pi); S3/S4 0.0 %; S5/S6 14.0 % (0.21-0.29 pi)
+    mode 1 from 51.1 deg after the zero crossing to the same angle before the next one
+  dead time 100 ns                   Pin  1045.4 W  Pout  1001.3 W  eta 0.9577  PF 0.9972  THD  2.2 % (h3  1.0 %, h5  0.3 %)  I1 6.73 A  Vdc 60.03 V  pk-pk 2.14 V (100 Hz 1.81 V pk-pk)  |iLk| max 20.0 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 10.8 % (0.02-0.31 pi); S3/S4 0.0 %; S5/S6 1.2 % (0.01-0.26 pi)
+    mode 1 from 46.4 deg after the zero crossing to the same angle before the next one
+  dead-time margin in mode 1         Pin  1045.2 W  Pout  1001.6 W  eta 0.9583  PF 0.9964  THD  4.3 % (h3  0.4 %, h5  2.4 %)  I1 6.73 A  Vdc 60.04 V  pk-pk 2.13 V (100 Hz 1.80 V pk-pk)  |iLk| max 21.8 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 4.6 % (0.02-0.09 pi); S3/S4 0.0 %; S5/S6 4.9 % (0.26-0.30 pi)
+    mode 1 from 47.2 deg after the zero crossing to the same angle before the next one
+ 360 W:
+  base (Ceq_ac 1.0 nF, dead time 200 ns) Pin   379.4 W  Pout   360.8 W  eta 0.9509  PF 0.9695  THD 16.7 % (h3 13.8 %, h5  7.2 %)  I1 2.48 A  Vdc 60.07 V  pk-pk 1.00 V (100 Hz 0.75 V pk-pk)  |iLk| max 10.9 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 2.6 % (0.02-0.07 pi); S3/S4 0.1 % (0.01-0.01 pi); S5/S6 19.5 % (0.40-0.50 pi)
+    mode 2 over the whole period
+  Ceq_ac 4.1 nF (Fig. 7 margin)      Pin   379.6 W  Pout   360.9 W  eta 0.9505  PF 0.9702  THD 14.2 % (h3 11.2 %, h5  7.2 %)  I1 2.49 A  Vdc 60.07 V  pk-pk 0.98 V (100 Hz 0.73 V pk-pk)  |iLk| max 10.6 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 0.2 % (0.02-0.03 pi); S3/S4 0.0 % (0.01-0.01 pi); S5/S6 20.4 % (0.40-0.50 pi)
+    mode 2 over the whole period
+  dead time 100 ns                   Pin   379.8 W  Pout   360.4 W  eta 0.9489  PF 0.9780  THD  8.8 % (h3  7.4 %, h5  4.0 %)  I1 2.49 A  Vdc 60.03 V  pk-pk 0.96 V (100 Hz 0.71 V pk-pk)  |iLk| max 11.2 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 3.5 % (0.02-0.09 pi); S3/S4 0.2 % (0.01-0.01 pi); S5/S6 17.6 % (0.01-0.50 pi)
+    mode 2 over the whole period
+  dead-time margin in mode 1         Pin   379.4 W  Pout   360.8 W  eta 0.9509  PF 0.9695  THD 16.7 % (h3 13.8 %, h5  7.2 %)  I1 2.48 A  Vdc 60.07 V  pk-pk 1.00 V (100 Hz 0.75 V pk-pk)  |iLk| max 10.9 A
+    hard turn-ons (vds > 0.5 Vblock): primary HF 2.6 % (0.02-0.07 pi); S3/S4 0.1 % (0.01-0.01 pi); S5/S6 19.5 % (0.40-0.50 pi)
+    mode 2 over the whole period
+
+3. Solver step at 1 kW (windows 0.06-0.10 s)
+  tc 50 ns                           Pin  1066.2 W  Pout   999.4 W  eta 0.9373  PF 0.9942  THD  7.4 % (h3  3.3 %, h5  3.2 %)  I1 6.87 A  Vdc 59.98 V  pk-pk 2.26 V (100 Hz 1.87 V pk-pk)  |iLk| max 22.0 A
+  tc 25 ns                           Pin  1048.0 W  Pout  1000.0 W  eta 0.9543  PF 0.9941  THD  7.1 % (h3  2.5 %, h5  2.8 %)  I1 6.75 A  Vdc 60.00 V  pk-pk 2.20 V (100 Hz 1.84 V pk-pk)  |iLk| max 20.7 A
+  tc 10 ns                           Pin  1036.9 W  Pout  1000.5 W  eta 0.9649  PF 0.9954  THD  6.8 % (h3  2.2 %, h5  2.6 %)  I1 6.68 A  Vdc 60.01 V  pk-pk 2.18 V (100 Hz 1.83 V pk-pk)  |iLk| max 20.4 A
+  efficiency vs tc (straight line): -0.69 points per 10 ns of tc, 0.9716 at tc -> 0; numerical loss 1.74 points at 25 ns, 3.43 at 50 ns
+
+total run time 99 s
