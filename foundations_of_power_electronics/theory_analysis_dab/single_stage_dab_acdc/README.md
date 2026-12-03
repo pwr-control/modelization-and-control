@@ -16,8 +16,7 @@ with a 100 Hz notch sets only the amplitude A.
 
 Note: [`research/power_electronics/single_stage_dab_acdc`](https://github.com/pwr-control/repositories-documentation/tree/main/research/power_electronics/single_stage_dab_acdc)
 of repositories-documentation (`single_stage_dab_acdc.pdf`) derives the modulation, describes this model and
-collects the results below, with the ZVS margin of the primary set by the dead time (draft PR #42 of
-repositories-documentation until it is merged into main).
+collects the results below, with the ZVS margin of the primary set by the dead time.
 
 | File | Content |
 |---|---|
