@@ -177,7 +177,7 @@ def fig_zvs():
                 rel = vds[mm]/vac[mm]
             else:
                 rel = vds[mm]/60.0
-            ax[j].plot(thf[mm], rel, ".", ms=2.5, color=col, label=lbl, alpha=0.7)
+            ax[j].plot(thf[mm], rel, ".", ms=2.5, color=col, label=lbl, alpha=0.7, rasterized=True)
         ax[j].set_title(ttl, loc="left")
         ax[j].set_xlabel("grid angle from the zero crossing [deg]")
         ax[j].set_xlim(0, 90)

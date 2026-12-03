@@ -14,6 +14,11 @@ period from iref and from the ZVS boundary of the primary, in **mode 1** (circle
 voltage) or **mode 2** (hyperbola, near the zero crossing). There is **no current loop**: a slow voltage PI
 with a 100 Hz notch sets only the amplitude A.
 
+Note: [`research/power_electronics/single_stage_dab_acdc`](https://github.com/pwr-control/repositories-documentation/tree/main/research/power_electronics/single_stage_dab_acdc)
+of repositories-documentation (`single_stage_dab_acdc.pdf`) derives the modulation, describes this model and
+collects the results below, with the ZVS margin of the primary set by the dead time (draft PR #42 of
+repositories-documentation until it is merged into main).
+
 | File | Content |
 |---|---|
 | `init_model.m` | initialization (plain-text live script): every number in the struct `param`, design figures, then it opens the model, closes the scopes and checks the `param.*` references. Run it **from this folder**. |
@@ -144,8 +149,9 @@ Runs of 0.1 s that start at the load, window 0.06–0.10 s, model as in `init_mo
 | hard turn-ons of S5, S6 | 19.5 % (72°–90°) | none | S5, S6 hard near the peak at 360 W |
 | hard turn-ons of S3, S4 | 0.1 % | none | |
 
-- The power factor is the one of the paper. It is below 1 mostly because of the 50 Hz current of C1 and C2
-  (0.49 A peak, 0.978 at 360 W and 0.997 at 1 kW with an ideal current shape), the rest is the distortion.
+- The power factor is close to the one of the paper. It is below 1 mostly because of the 50 Hz current of C1 and
+  C2 (0.49 A peak; with an ideal current shape and the input power of the twin 0.981 at 360 W and 0.997 at 1 kW),
+  the rest is the distortion.
 - The current shape comes from the modulation only (no current loop), and the modulation assumes ideal edges. A
   real edge comes either when the outgoing switch turns off (the current charges the Coss in the right direction)
   or when the incoming switch turns on, one dead time later (it does not). Near the zero crossing the secondary
@@ -175,8 +181,9 @@ and at 360 W, x and y at 1 kW, and the mode over one grid period.
 At 1 kW mode 1 runs from 45° to 135° (Fig. 9 of the paper: 47.5°); at 360 W the converter stays in mode 2 (the
 360 W curve of the mode panel is drawn slightly above 2). x and y change steeply in the first degrees of mode 1:
 the arcsin of (11) has a vertical tangent where it reaches −1 (about 52°); from 52° to 128° x + y = 0.5
-(square-wave secondary, single phase shift). The grid current has a small step at each mode change and a 7 kHz oscillation of about 0.2 A: the
-resonance of L1 with C1 and C2 in series (7.1 kHz), damped only by the estimated resistances of L1, C1 and C2.
+(square-wave secondary, single phase shift). The grid current has a small step at each mode change and a 7 kHz oscillation, up to 0.7 A in mode 1: the
+resonance of L1 with C1 and C2 in series (7.1 kHz), excited at the mode changes and damped only by the estimated
+resistances of L1, C1 and C2 (70 mΩ in all: quality factor about 60, decay in about 3 ms).
 
 Figure [`claude_analysis/figures/switching.pdf`](claude_analysis/figures/switching.pdf): vab, n vcd, iLk and iLm
 over three switching periods at 1 kW.
@@ -213,9 +220,15 @@ the edge of the primary at 1 kW, at 235° and at the peak.
 
 At 235° (55° after the zero crossing) the current is −2.6 A at the turn-off: the voltage swings over, but the
 current reverses after about 80 ns, the body diode stops conducting and the voltage swings back before the gate
-turns on at 200 ns. At the peak the current is −14 A and stays negative. With the margin of Fig. 7 the primary is
-ZVS in mode 1, but the larger margin also moves the edges in mode 2, and S5 and S6 turn on hard at 38°–52° (as the
-lossless check of Fig. 7 predicts, 41°–53°).
+turns on at 200 ns. At the peak the current is −14 A and stays negative. Over a whole grid period (figure
+`edge_current.pdf` of the note) the current at the edge is even about zero from 45° to 55°: once the turn-on is
+hard, the voltage of the half bridge changes only when the gate turns on, one dead time late, and this delay moves
+the current of the whole period (lossless: −2.4 A). From 55° the current grows quickly and it reaches the
+dead-time condition at about 60°. In mode 2 the current is at most the condition (on it before the zero crossing,
+up to 1.5 A below it after), so the voltage swings back partly (10–30 % of the blocked voltage).
+
+With the margin of Fig. 7 the primary is ZVS in mode 1, but the larger margin also moves the edges in mode 2, and
+S5 and S6 turn on hard at 38°–52° (as the lossless check of Fig. 7 predicts, 41°–53°).
 
 The two conditions suggest one margin per mode: (7) with 1.0 nF in mode 2, the dead-time one in mode 1. The twin
 has it as an option, `zvs_dt = 1`; **it is not in the model**, which follows the paper. The mode is still chosen
