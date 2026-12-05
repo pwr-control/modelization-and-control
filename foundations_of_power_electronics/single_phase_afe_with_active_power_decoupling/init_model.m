@@ -96,7 +96,7 @@ param.afe.buffer.C = 7.2e-3/2;                      % [F] buffer capacitor (ESR 
 param.afe.buffer.L = 250e-6;                        % [H] each of the two inductors between the bridge and the DC link
 param.afe.buffer.RL = 4e-3;                         % [Ohm] series resistance of each inductor
 param.afe.buffer.L_tot = 2*param.afe.buffer.L;      % [H]
-param.afe.buffer.udc_ref = 2000;                    % [V] buffer DC voltage reference (step at ctrl.buffer.t_ref, filtered)
+param.afe.buffer.udc_ref = 1500;                    % [V] buffer DC voltage reference (step at ctrl.buffer.t_ref, filtered)
 param.afe.buffer.ibez = 750;                        % [A] base of the buffer current acquisition (gain 1/750 of the model)
 param.afe.buffer.udc_pu_ref = param.afe.buffer.udc_ref/param.afe.hw.udc_nom;    % [pu] of udc_nom: 1.614 (the buffer
                                                     % voltage is acquired with the same 1/udc_nom gain as the DC link)
