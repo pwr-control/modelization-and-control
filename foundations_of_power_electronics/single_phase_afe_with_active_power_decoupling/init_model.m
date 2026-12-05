@@ -48,7 +48,7 @@ clear local_functions library_path
 param.sim.simlength = 1.25;                 % [s] model StopTime
 param.sim.tc = 1e-6;                        % [s] logging base, model MaxStep (ode23tb) and step of the Simscape
                                             %     local solvers (glb_time.tc): ts/100 at fpwm = 5 kHz, double update
-param.sim.use_thermal_model = 1;            % IGBT bridges with the simple two-thermal-port loss model
+param.sim.use_thermal_model = 0;            % IGBT bridges with the simple two-thermal-port loss model
 param.sim.nonlinear_iterations = 3;         % Simscape Solver Configuration
 if param.sim.use_thermal_model
     param.sim.nonlinear_iterations = 5;
