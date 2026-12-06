@@ -49,10 +49,12 @@ function varargout = decoupling_video(results_file, varargin)
 %                   bottom over overview_range, as a band from its lowest to its highest value in the
 %                   last grid period, with a box on the window of the panels on top; 0 = no overview
 %     overview_range  [s] [from, to] of the overview; [] = from the start of the first window to t_last
-%     readouts      true: a number of the last grid period before the time of the frame on the right
-%                   of each panel title (peak-to-peak ripple of u_dc, THD of the current up to the 50th
-%                   harmonic, 100 Hz amplitude of the buffer current, peak-to-peak swing of the buffer
-%                   voltage)
+%     readouts      true: numbers of the last grid period before the time of the frame on the right
+%                   of each panel title: peak-to-peak ripple of u_dc; P and Q, active and reactive power
+%                   of the fundamental at the AFE terminals delivered to the grid (from u_ab of
+%                   ug_abc_sim and the grid current, as in plotting_results: Q > 0 when the current
+%                   lags u_ab), and THDi, THD of the grid current up to the 50th harmonic; 100 Hz
+%                   amplitude of the buffer current; peak-to-peak swing of the buffer voltage
 %     shade         true: light background where the data shown is with the decoupling on
 %     theme         'light' or 'dark' (dark background, as on a scope screen)
 %     line_width    [pt] line width of the traces on top
@@ -121,12 +123,15 @@ t_start = tic;
 
 %% Results
 here = fileparts(mfilename('fullpath'));
-if strcmp(vid.current, 'grid')
-    current_name = 'ig_abc_sim';
-else
-    current_name = 'inverter_current_output_sim';
+% the grid current and the grid voltage are loaded with both settings of current: the readouts P, Q and
+% THDi are those of the grid current, as in plotting_results
+names = {'time_tc_sim', 'dclink_voltage_sim', 'ig_abc_sim', 'i_buffer_sim', 'udc_buffer_sim', 'param', ...
+    'ug_abc_sim'};
+needed = names(1:5);
+if strcmp(vid.current, 'bridge')
+    names{end + 1} = 'inverter_current_output_sim';
+    needed{end + 1} = 'inverter_current_output_sim';
 end
-names = {'time_tc_sim', 'dclink_voltage_sim', current_name, 'i_buffer_sim', 'udc_buffer_sim', 'param'};
 if nargin < 1 || isempty(results_file)
     res = workspace_results(names);
     run_name = 'last_run';
@@ -138,8 +143,7 @@ else
     res = load(results_file, names{ismember(names, in_file)});
     [~, run_name] = fileparts(results_file);
 end
-missing = names(1:5);
-missing = missing(~isfield(res, missing));
+missing = needed(~isfield(res, needed));
 if ~isempty(missing)
     error('decoupling_video: the results have no %s', strjoin(missing, ', '));
 end
@@ -163,12 +167,21 @@ if isfield(res, 'param')
     prm = res.param;
     f_grid = prm.grid.f_nom;
 end
-if strcmp(vid.current, 'grid')
-    ig = res.ig_abc_sim;
-    if size(ig, 1) ~= n
-        ig = ig.';
+ig = res.ig_abc_sim;
+if size(ig, 1) ~= n
+    ig = ig.';
+end
+i_grid = -ig(:, 1);                         % [A] grid current, from the inverter into the grid
+u_ab = [];                                  % [V] grid voltage seen by the AFE (if the results have it)
+if isfield(res, 'ug_abc_sim')
+    ug = res.ug_abc_sim;
+    if size(ug, 1) ~= n
+        ug = ug.';
     end
-    i_out = -ig(:, 1);                      % from the inverter into the grid
+    u_ab = ug(:, 1) - ug(:, 2);
+end
+if strcmp(vid.current, 'grid')
+    i_out = i_grid;
     i_title = 'Output current of the inverter into the grid  i_{g}  (A)';
 else
     i_out = res.inverter_current_output_sim(:);
@@ -178,7 +191,7 @@ Y = [res.dclink_voltage_sim(:), i_out, res.i_buffer_sim(:), res.udc_buffer_sim(:
 titles = {'DC-link voltage  u_{dc}  (V)', i_title, 'Buffer current  i_{buf}  (A)', ...
     'Buffer voltage  u_{buf}  (V)'};
 n_panels = size(Y, 2);
-clear res ig i_out
+clear res ig ug i_out
 p_ov = double(vid.overview);                % signal of the overview (0: none)
 if ~isscalar(p_ov) || ~any(p_ov == 0:n_panels)
     error('decoupling_video: overview must be 0 (none) or the number of a panel, 1 to %d', n_panels);
@@ -363,7 +376,7 @@ for p = 1:n_panels
     set(ax(p), 'YLim', y_lim, 'YTick', y_ticks, 'YTickLabel', compose('%g', y_ticks), ...
         'XLim', [x_right(1) - vid.window, x_right(1)], 'XTickLabel', {}, ax_style{:});
     text(ax(p), 0, 1, titles{p}, title_style{:});
-    h_readout(p) = text(ax(p), 1, 1, '', note_style{:});
+    h_readout(p) = text(ax(p), 1, 1, '', note_style{:}, 'Interpreter', 'tex');   % values in ink
 end
 if sweep
     % fixed time axis: time in the sweep, one tick per grid period
@@ -496,11 +509,21 @@ try
             end
             if do_readouts
                 k2 = min(n, round((x2 - t(1))/dt) + 1);
-                r = readouts(Y(k2 - n_period + 1:k2, :));
-                h_readout(1).String = sprintf('ripple %.0f V peak to peak', r.pp(1));
-                h_readout(2).String = sprintf('THD %.1f %%', r.thd);
-                h_readout(3).String = sprintf('100 Hz amplitude %.0f A', r.a100);
-                h_readout(4).String = sprintf('swing %.0f V peak to peak', r.pp(4));
+                kk = k2 - n_period + 1:k2;                      % the last grid period
+                u_seg = [];
+                if ~isempty(u_ab)
+                    u_seg = u_ab(kk);
+                end
+                r = readouts(Y(kk, :), i_grid(kk), u_seg);
+                h_readout(1).String = tex_pairs({'peak-to-peak ripple'}, {sprintf('%.0f V', r.pp(1))}, ink2, ink);
+                if isempty(u_seg)
+                    h_readout(2).String = tex_pairs({'THDi'}, {sprintf('%.1f %%', r.thd)}, ink2, ink);
+                else
+                    h_readout(2).String = tex_pairs({'P', 'Q', 'THDi'}, {sprintf('%.0f kW', r.P/1e3), ...
+                        sprintf('%.0f kvar', round(r.Q/1e3) + 0), sprintf('%.1f %%', r.thd)}, ink2, ink);
+                end
+                h_readout(3).String = tex_pairs({'100 Hz amplitude'}, {sprintf('%.0f A', r.a100)}, ink2, ink);
+                h_readout(4).String = tex_pairs({'peak-to-peak swing'}, {sprintf('%.0f V', r.pp(4))}, ink2, ink);
             end
             frame = print(fig, '-RGBImage', '-r100');
             frame = fit_frame(frame, vid.height, vid.width, bg);
@@ -511,7 +534,12 @@ try
             imwrite(frame, fullfile(out_dir, sprintf('decoupling_video_frame_%04d.png', f)));
         end
         if mod(f, round(n_frames/10)) == 0 || f == 1
-            fprintf('decoupling_video: frame %d of %d (t = %.4f s), %.1f s\n', f, n_frames, x2, toc(t_start));
+            fprintf('decoupling_video: frame %d of %d (t = %.4f s), %.1f s', f, n_frames, x2, toc(t_start));
+            if do_readouts
+                fprintf('; u_dc %.1f V pk-pk, P %.2f kW, Q %.2f kvar, THDi %.2f %%, i_buf %.1f A at 100 Hz', ...
+                    r.pp(1), r.P/1e3, r.Q/1e3, r.thd, r.a100);
+            end
+            fprintf('\n');
         end
     end
 catch ME
@@ -615,16 +643,38 @@ while d < 6 && abs(round(step*10^d) - step*10^d) > 1e-6
 end
 end
 
-function r = readouts(x)
-%READOUTS  Numbers of one grid period (one row per sample, columns u_dc, i, i_buf, u_buf): peak-to-peak
-%   values, THD of the current (harmonics 2 to 50), amplitude of the 100 Hz part of the buffer current.
+function r = readouts(x, i_g, u_ab)
+%READOUTS  Numbers of one grid period (one row per sample): peak-to-peak values of the panels (columns
+%   u_dc, i, i_buf, u_buf of x), amplitude of the 100 Hz part of the buffer current, THDi of the grid
+%   current i_g (harmonics 2 to 50) and, with the grid voltage u_ab (or [] without it), active and
+%   reactive power P and Q of the fundamental, delivered to the grid (NaN without u_ab). Same
+%   definitions as plotting_results: S = U1*conj(I1)/2 with the peak phasors, Q > 0 when the current
+%   lags u_ab.
 N = size(x, 1);
 r.pp = max(x, [], 1) - min(x, [], 1);
-X = fft(x(:, 2:3))/N;                       % bin h+1 = harmonic h of the grid frequency
+X = fft([i_g, x(:, 3), u_ab])/N;            % bin h+1 = harmonic h of the grid frequency
 h_max = min(50, floor(N/2) - 1);
-a_i = 2*abs(X(2:h_max + 1, 1));             % [A] harmonics 1 to h_max of the current
+a_i = 2*abs(X(2:h_max + 1, 1));             % [A] harmonics 1 to h_max of the grid current
 r.thd = 100*sqrt(sum(a_i(2:end).^2))/a_i(1);
 r.a100 = 2*abs(X(3, 2));                    % [A] 100 Hz amplitude of the buffer current
+r.P = NaN;
+r.Q = NaN;
+if ~isempty(u_ab)
+    S = 2*X(2, 3)*conj(X(2, 1));            % [VA] U1*conj(I1)/2, peak phasors U1 = 2*X(2, 3), I1 = 2*X(2, 1)
+    r.P = real(S);
+    r.Q = imag(S);
+end
+end
+
+function s = tex_pairs(labels, values, c_label, c_value)
+%TEX_PAIRS  Text 'label value    label value ...' for the tex interpreter, the labels in the color
+%   c_label and the values in the color c_value (RGB triplets).
+parts = cell(1, numel(labels));
+for k = 1:numel(labels)
+    parts{k} = sprintf('\\color[rgb]{%.3f,%.3f,%.3f}%s \\color[rgb]{%.3f,%.3f,%.3f}%s', c_label, ...
+        labels{k}, c_value, values{k});
+end
+s = strjoin(parts, '    ');
 end
 
 function s = subtitle_text(prm, time_text)
