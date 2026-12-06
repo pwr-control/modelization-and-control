@@ -55,7 +55,7 @@ Infineon FF1200R17IP5 (1700 V) with the loss and thermal model of the library
   reference;
 - ripple loop: double-integrator observer of `udc_pu` (a wide band-pass around 100 Hz, output
   `v_hat/omega_base`) → phase-shift filter at 2·f (+90°, sign changed) gives the quadrature signal →
-  αβ→dq at 2θ → vector PI (1/18, limit 1, enabled at `param.sim.t_apd_enable` = 0.5 s) → dq→αβ at 2θ, **β output** → 100 Hz
+  αβ→dq at 2θ → vector PI (1/18, limit 1, enabled at `param.sim.t_apd_enable` = 1.5 s) → dq→αβ at 2θ, **β output** → 100 Hz
   component of the buffer current reference. The β output lags the detected vector by 90° and
   compensates the integrator of the DC-link capacitor, so the vector PI sees a plant with almost
   no phase (−9° in total);
@@ -74,10 +74,13 @@ Infineon FF1200R17IP5 (1700 V) with the loss and thermal model of the library
 2. From this folder run `init_model.m`: it fills `param`, prints the list of the local overrides of
    `private/`, opens `single_phase_afe.slx`, closes the scopes and checks that every `param.*` name
    read by the model exists (`check_model_param_refs`).
-3. Run the simulation (`param.sim.simlength = 1.25` s; the ripple loop is enabled at
-   `param.sim.t_apd_enable = 0.5` s, which `afe_ctrl_param` puts in `param.afe.ctrl.apd.t_enable`),
+3. Run the simulation (`param.sim.simlength = 2.5` s; the ripple loop is enabled at
+   `param.sim.t_apd_enable = 1.5` s, which `afe_ctrl_param` puts in `param.afe.ctrl.apd.t_enable`:
+   it starts from a settled state and has 1 s to settle; the run takes about 26 min on R12),
    save it if you want to keep it (`save sim_results_1`) and plot it with `plotting_results` (next
-   section) or make the video with `decoupling_video` (see *Video of the decoupling*).
+   section) or make the video with `decoupling_video` (see *Video of the decoupling*). The results
+   below that say 1.25 s were made with the earlier defaults, a run of 1.25 s with the ripple loop
+   enabled at 0.5 s.
 
 ## Plotting the results
 
@@ -133,14 +136,14 @@ background. Two settings, off by default, draw more behind the trace: `afterglow
 windows of the last grid periods, fading, as on an oscilloscope with persistence) and `reference`
 (trigger and sweep modes: the last window before the decoupling, in gray, once the decoupling is on).
 
-The run needs a steady state before the ripple loop starts. In `init_model.m` set
-`param.sim.simlength = 2.5` and `param.sim.t_apd_enable = 1.5`: the current source reaches its full
-power at 0.25 s, the mean voltage of the buffer settles by about 0.6 s and the balance of its two halves
-by about 1.3 s (within 0.1 V), so the ripple loop starts from a settled state at 1.5 s and has 1 s to
-settle. Then
+The run needs a steady state before the ripple loop starts, and the defaults of `init_model.m`
+(`param.sim.simlength = 2.5` and `param.sim.t_apd_enable = 1.5`) give it: the current source reaches
+its full power at 0.25 s, the mean voltage of the buffer settles by about 0.6 s and the balance of its
+two halves by about 1.3 s (within 0.1 V), so the ripple loop starts from a settled state at 1.5 s and
+has 1 s to settle. Then
 
 ```matlab
-init_model                                  % with simlength = 2.5 and t_apd_enable = 1.5
+init_model                                  % simlength = 2.5 and t_apd_enable = 1.5 (defaults)
 sim(model);
 save sim_results_video
 ov = {'overview_range', [0.5 2.5]};         % overview from the end of the start-up

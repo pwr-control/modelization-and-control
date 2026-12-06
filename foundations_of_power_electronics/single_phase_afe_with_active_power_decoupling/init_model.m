@@ -9,8 +9,8 @@
 %[text] the three grid voltages, its angle shifted by +30 deg to the angle of u_ab (the AFE voltage); buffer: DC
 %[text] voltage PI -> DC current reference, 100 Hz ripple loop (derivative observer of
 %[text] udc_pu -> quadrature pair at 2f -> dq at 2 theta -> vector PI -> current reference at 100 Hz) -> buffer current PI
-%[text] with udc_pu feed-forward -> PWM of the ripple port. The ripple loop is enabled at param.sim.t_apd_enable (0.5 s;
-%[text] decoupling_video.m wants a run of 2 s with the ripple loop enabled at 1 s). Neutral point of the
+%[text] with udc_pu feed-forward -> PWM of the ripple port. The ripple loop is enabled at param.sim.t_apd_enable (1.5 s
+%[text] of a 2.5 s run, from a settled state: decoupling_video.m shows its start). Neutral point of the
 %[text] buffer: balancing controller (variant: PI added to m, or MATLAB Function with a common-mode offset of the legs).
 %[text] All parameters are local: the numbers are in this script and the parameter functions are in ./private
 %[text] (timing_param, afe_hw_param, afe_ctrl_param, np_balancing_param, grid_emulator_param, grid_fault_param,
@@ -50,12 +50,11 @@ local_functions = dir(fullfile(fileparts(mfilename('fullpath')), 'private', '*.m
 fprintf('%s init: local parameter functions in private/: %s\n', model, strjoin({local_functions.name}, ', '));
 clear local_functions library_path
 %[text] ## Simulation
-param.sim.simlength = 1.25;                 % [s] model StopTime
-param.sim.t_apd_enable = 0.5;               % [s] the 100 Hz ripple loop (active power decoupling) is enabled at
-                                            %     this time (param.afe.ctrl.apd.t_enable). For decoupling_video:
-                                            %     simlength = 2.5 and t_apd_enable = 1.5 (settled state
-                                            %     before it: the two halves of the buffer are balanced
-                                            %     within 0.1 V from 1.3 s on)
+param.sim.simlength = 2.5;                  % [s] model StopTime: the ripple loop has 1 s to settle after its start
+param.sim.t_apd_enable = 1.5;               % [s] the 100 Hz ripple loop (active power decoupling) is enabled at
+                                            %     this time (param.afe.ctrl.apd.t_enable), from a settled state:
+                                            %     the source is at full power from 0.25 s, the two halves of the
+                                            %     buffer are balanced within 0.1 V from 1.3 s
 param.sim.tc = 1e-6;                        % [s] logging base, model MaxStep (ode23tb) and step of the Simscape
                                             %     local solvers (glb_time.tc): ts/100 at fpwm = 5 kHz, double update
 param.sim.use_thermal_model = 0;            % IGBT bridges with the simple two-thermal-port loss model
