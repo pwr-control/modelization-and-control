@@ -53,7 +53,8 @@ clear local_functions library_path
 param.sim.simlength = 1.25;                 % [s] model StopTime
 param.sim.t_apd_enable = 0.5;               % [s] the 100 Hz ripple loop (active power decoupling) is enabled at
                                             %     this time (param.afe.ctrl.apd.t_enable). For decoupling_video:
-                                            %     simlength = 2 and t_apd_enable = 1 (steady state before it)
+                                            %     simlength = 2.5 and t_apd_enable = 1.5 (settled state
+                                            %     before it: the buffer settles by about 0.9 s)
 param.sim.tc = 1e-6;                        % [s] logging base, model MaxStep (ode23tb) and step of the Simscape
                                             %     local solvers (glb_time.tc): ts/100 at fpwm = 5 kHz, double update
 param.sim.use_thermal_model = 0;            % IGBT bridges with the simple two-thermal-port loss model

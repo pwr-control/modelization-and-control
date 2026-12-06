@@ -17,10 +17,10 @@ function varargout = decoupling_video(results_file, varargin)
 %   file = decoupling_video(...)                also returns the name of the video file
 %
 %   The run needs a steady state without decoupling before the ripple loop starts. The run of the
-%   video has param.sim.simlength = 2 and param.sim.t_apd_enable = 1 in init_model.m: the current
-%   source on the DC link reaches its full power at 0.25 s, the ripple loop starts at 1 s and has 1 s
-%   to settle. With the default run (1.25 s, ripple loop from 0.5 s) the first window falls in the
-%   ramp of the source.
+%   video has param.sim.simlength = 2.5 and param.sim.t_apd_enable = 1.5 in init_model.m: the current
+%   source on the DC link reaches its full power at 0.25 s, the buffer settles by about 0.9 s, the
+%   ripple loop starts at 1.5 s and has 1 s to settle. With the default run (1.25 s, ripple loop from
+%   0.5 s) the first window falls in the ramp of the source.
 %
 %   Settings (the defaults are in the first section of the code, change them there or pass them as
 %   name-value pairs):
@@ -56,6 +56,10 @@ function varargout = decoupling_video(results_file, varargin)
 %                   lags u_ab), and THDi, THD of the grid current up to the 50th harmonic; 100 Hz
 %                   amplitude of the buffer current; peak-to-peak swing of the buffer voltage
 %     shade         true: light background where the data shown is with the decoupling on
+%     afterglow     trigger mode: number of earlier windows (one grid period apart) also drawn behind the
+%                   trace, fading, as on an oscilloscope with persistence; 0 = none
+%     reference     true: once the decoupling is on, the last window before it in gray behind the trace,
+%                   in the same phase (trigger and sweep modes)
 %     theme         'light' or 'dark' (dark background, as on a scope screen)
 %     line_width    [pt] line width of the traces on top
 %     font_size     [pt] text of the panels (the title of the video is larger)
@@ -75,7 +79,7 @@ function varargout = decoupling_video(results_file, varargin)
 
 %% Settings (defaults)
 vid.mode = 'trigger';
-vid.duration = 20;                          % [s] the window moves on about 3 times per second
+vid.duration = 24;                          % [s] 1.2 s of the run: 20 times slower, 2.5 steps per second
 vid.window = 0.1;                           % [s] 5 grid periods
 vid.t_first = [];                           % [s]
 vid.t_last = [];                            % [s]
@@ -88,6 +92,8 @@ vid.overview = 1;                           % DC-link voltage
 vid.overview_range = [];                    % [s]
 vid.readouts = true;
 vid.shade = true;
+vid.afterglow = 0;                          % earlier windows behind the trace (trigger mode)
+vid.reference = false;                      % last window before the decoupling, in gray
 vid.theme = 'light';
 vid.line_width = 1.5;                       % [pt]
 vid.font_size = 15;                         % [pt]
@@ -119,6 +125,18 @@ if ~any(strcmp(vid.theme, {'light', 'dark'}))
 end
 trigger = strcmp(vid.mode, 'trigger');
 sweep = strcmp(vid.mode, 'sweep');
+if ~isscalar(vid.afterglow) || vid.afterglow < 0 || vid.afterglow ~= round(vid.afterglow)
+    error('decoupling_video: afterglow must be a whole number of windows, 0 or more');
+end
+if vid.afterglow > 0 && ~trigger
+    warning('decoupling_video: afterglow is drawn only in the trigger mode');
+    vid.afterglow = 0;
+end
+vid.reference = logical(vid.reference);
+if vid.reference && ~(trigger || sweep)
+    warning('decoupling_video: reference is drawn only in the trigger and sweep modes');
+    vid.reference = false;
+end
 t_start = tic;
 
 %% Results
@@ -226,6 +244,10 @@ if x_right(1) - vid.window < t(1) - dt/2 || t_last > t(end) + dt/2 || t_first >=
     error(['decoupling_video: the windows go from %.4f s to %.4f s, the run from %.4f s to %.4f s ' ...
         '(set t_first and t_last, or use a longer run)'], x_right(1) - vid.window, t_last, t(1), t(end));
 end
+if vid.reference && t_enable - vid.window < t(1) - dt/2
+    warning('decoupling_video: the run starts less than one window before t_enable: no reference');
+    vid.reference = false;
+end
 n_periods = vid.window*f_grid;              % grid periods in the window
 if sweep && abs(n_periods - round(n_periods)) > 1e-6
     warning('decoupling_video: the window is %.3f grid periods: in the sweep mode the waveforms drift', ...
@@ -286,6 +308,7 @@ if strcmp(vid.theme, 'dark')
     grid_color = [48 48 48]/255;
     blue = [51 140 237]/255;
     shade_alpha = 0.12;
+    ref_mix = 0.70;                         % gray of the reference: ref_mix of the way from bg to ink2
 else
     bg = [1 1 1];
     ink = [25 25 25]/255;
@@ -293,10 +316,16 @@ else
     grid_color = [231 231 231]/255;
     blue = [37 125 224]/255;
     shade_alpha = 0.07;
+    ref_mix = 0.45;
 end
 if isempty(vid.color)
     vid.color = blue;
 end
+glow_color = zeros(vid.afterglow, 3);       % row j: window j grid periods before, fading with the age
+for j = 1:vid.afterglow
+    glow_color(j, :) = bg + 0.6*(1 - (j - 1)/vid.afterglow)*(vid.color - bg);
+end
+ref_color = bg + ref_mix*(ink2 - bg);       % gray of the reference
 font = 'Helvetica';
 if any(strcmpi(listfonts, 'Segoe UI'))
     font = 'Segoe UI';
@@ -350,6 +379,11 @@ h_trace = gobjects(n_panels, 1);
 h_shade = gobjects(n_panels, 1);
 h_cursor = gobjects(n_panels, 1);
 h_readout = gobjects(n_panels, 1);
+h_glow = gobjects(n_panels, vid.afterglow);
+h_ref = gobjects(n_panels, 1);
+h_ref_note = gobjects(0);
+ref_x = cell(n_panels, 1);                  % [s] points of the reference: the last window before t_enable
+ref_y = cell(n_panels, 1);
 span = tb(:, 1) >= x_right(1) - vid.window - t_bin & tb(:, 1) <= t_last + t_bin;
 for p = 1:n_panels
     y_top = 1 - lay.top - (p - 1)*(lay.title + ax_h + lay.gap) - lay.title;
@@ -371,11 +405,26 @@ for p = 1:n_panels
     else
         xline(ax(p), t_enable, '-', 'Color', ink2, 'LineWidth', 1.0);
     end
+    if vid.reference
+        k_ref = bin_points(tb(:, p), t_enable - vid.window, t_enable, t(1), t_bin, n_bins);
+        ref_x{p} = tb(k_ref, p);
+        ref_y{p} = Yb(k_ref, p);
+        h_ref(p) = plot(ax(p), NaN, NaN, '-', 'Color', ref_color, 'LineWidth', vid.line_width);
+    end
+    for j = vid.afterglow:-1:1              % the oldest first, under the newer ones
+        h_glow(p, j) = plot(ax(p), NaN, NaN, '-', 'Color', glow_color(j, :), 'LineWidth', vid.line_width);
+    end
     h_trace(p) = plot(ax(p), NaN, NaN, '-', 'Color', vid.color, 'LineWidth', vid.line_width);
     hold(ax(p), 'off');
     set(ax(p), 'YLim', y_lim, 'YTick', y_ticks, 'YTickLabel', compose('%g', y_ticks), ...
         'XLim', [x_right(1) - vid.window, x_right(1)], 'XTickLabel', {}, ax_style{:});
-    text(ax(p), 0, 1, titles{p}, title_style{:});
+    h_title = text(ax(p), 0, 1, titles{p}, title_style{:});
+    if vid.reference && p == 1
+        % key of the gray trace, after the title of the first panel (shown while the reference is)
+        ext = get(h_title, 'Extent');
+        h_ref_note = text(ax(p), ext(1) + ext(3) + 0.015, 1, 'gray: the last window before the decoupling', ...
+            note_style{:}, 'HorizontalAlignment', 'left', 'Visible', 'off');
+    end
     h_readout(p) = text(ax(p), 1, 1, '', note_style{:}, 'Interpreter', 'tex');   % values in ink
 end
 if sweep
@@ -454,6 +503,7 @@ writer.FrameRate = vid.frame_rate;
 writer.Quality = vid.quality;
 open(writer);
 n_drawn = 0;
+on_off = {'off', 'on'};                     % Visible of the key of the reference
 try
     frame = [];
     for f = 1:n_frames
@@ -476,14 +526,41 @@ try
                     if vid.shade
                         set(h_shade(p), 'XData', [0, x_s, x_s, 0]);
                     end
+                    if vid.reference && k_s >= 0
+                        set(h_ref(p), 'XData', ref_x{p} - (t_enable - vid.window), 'YData', ref_y{p});
+                    elseif vid.reference
+                        set(h_ref(p), 'XData', NaN, 'YData', NaN);
+                    end
+                end
+                if vid.reference
+                    set(h_ref_note, 'Visible', on_off{1 + (k_s >= 0)});
                 end
             else
                 % points of the bins in the window (and one bin more on each side)
                 j1 = max(1, floor((x1 - t(1))/t_bin));
                 j2 = min(n_bins, ceil((x2 - t(1))/t_bin) + 1);
                 k = 2*j1 - 1:2*j2;
+                % afterglow: the windows j grid periods before, moved on by j periods (the same phase)
+                k_glow = cell(1, vid.afterglow);
+                for j = 1:vid.afterglow
+                    k_glow{j} = 2*max(1, floor((x1 - j*T - t(1))/t_bin)) - 1: ...
+                        2*min(n_bins, ceil((x2 - j*T - t(1))/t_bin) + 1);
+                end
+                ref_on = vid.reference && x2 > t_enable + dt/2;
                 for p = 1:n_panels
                     set(h_trace(p), 'XData', tb(k, p), 'YData', Yb(k, p));
+                    for j = 1:vid.afterglow
+                        set(h_glow(p, j), 'XData', tb(k_glow{j}, p) + j*T, 'YData', Yb(k_glow{j}, p));
+                    end
+                    if ref_on
+                        % the last window before the decoupling, moved on by whole grid periods
+                        set(h_ref(p), 'XData', ref_x{p} + (x2 - t_enable), 'YData', ref_y{p});
+                    elseif vid.reference
+                        set(h_ref(p), 'XData', NaN, 'YData', NaN);
+                    end
+                end
+                if vid.reference
+                    set(h_ref_note, 'Visible', on_off{1 + ref_on});
                 end
                 if trigger
                     % grid lines on whole grid periods from the left edge: they stand still too
@@ -625,7 +702,7 @@ if span <= 0
 end
 y_lim = y_lim + [-0.05, 0.05]*span;
 step = nice_step(diff(y_lim)/4);
-ticks = (ceil(y_lim(1)/step - 1e-9):floor(y_lim(2)/step + 1e-9))*step;
+ticks = (ceil(y_lim(1)/step - 1e-9):floor(y_lim(2)/step + 1e-9))*step + 0;  % + 0: no label '-0'
 end
 
 function step = nice_step(raw)
