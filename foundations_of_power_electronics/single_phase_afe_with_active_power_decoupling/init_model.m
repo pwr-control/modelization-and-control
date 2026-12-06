@@ -1,11 +1,13 @@
 %[text] # Single-phase AFE with active power decoupling
-%[text] Initialization of single_phase_afe.slx: full-bridge active front end between two phases of a 690 V grid
-%[text] (LCL filter 250 uH + 200 uF + 250 uH), DC link of 2.4 mF feeding a current-source load, and a second full
-%[text] bridge (the "ripple port", two T-type three-level legs) whose DC side is the buffer at 1500 V, two halves of
-%[text] 7.2 mF with the neutral point between them, and whose AC side is tied to
+%[text] Initialization of single_phase_afe.slx: full-bridge active front end between two phases of a 690 V grid fed
+%[text] by a 1 MVA transformer (short-circuit impedance 5 %, ur 1 %, in the model as three R-L branches), LCL filter
+%[text] 250 uH (bridge side) + 200 uF + 250 uH (grid side), DC link of 2.4 mF feeding a current-source load, and a
+%[text] second full bridge (the "ripple port", two T-type three-level legs) whose DC side is the buffer at 1500 V, two
+%[text] halves of 7.2 mF with the neutral point between them, and whose AC side is tied to
 %[text] the DC link through two 250 uH inductors. Control at 10 kHz (5 kHz PWM, double update): DC-link voltage PI ->
 %[text] amplitude of the grid current -> virtual alpha-beta (first harmonic tracker) dq vector PI -> PWM; FHT-PLL on
-%[text] the three grid voltages; buffer: DC voltage PI -> DC current reference, 100 Hz ripple loop (derivative observer of
+%[text] the three grid voltages, its angle shifted by +30 deg to the angle of u_ab (the AFE voltage); buffer: DC
+%[text] voltage PI -> DC current reference, 100 Hz ripple loop (derivative observer of
 %[text] udc_pu -> quadrature pair at 2f -> dq at 2 theta -> vector PI -> current reference at 100 Hz) -> buffer current PI
 %[text] with udc_pu feed-forward -> PWM of the ripple port. The ripple loop is enabled at 0.5 s. Neutral point of the
 %[text] buffer: balancing controller (variant: PI added to m, or MATLAB Function with a common-mode offset of the legs).
@@ -14,8 +16,8 @@
 %[text] device_igbt_param, battery_param, check_model_param_refs). The library is needed for the Simulink/Simscape blocks (modulators,
 %[text] bridges, DC link, grid emulator, C-Caller functions) and for the IGBT data sets other than the embedded one.
 %[text] Run it from this folder (the functions of ./private are visible only to the files of this folder).
-%[text] The legacy flat init (shared template, seven clock domains, DAB/PSFBC/CLLC/machines) is kept as
-%[text] init_model_legacy.m for single_phase_afe_ideal.slx and dcdc_buffer.slx, which still read the old names.
+%[text] The legacy flat init (init_model_legacy.m) was removed in 190d32f: debug_models/single_phase_afe_ideal.slx
+%[text] and debug_models/dcdc_buffer.slx still read its old names.
 
 clear;
 model = 'single_phase_afe';
@@ -74,17 +76,23 @@ param.time.trgo_dab = 1;
 
 param.glb_time = timing_param(param.time);
 %[text] ## Grid
-% three-phase grid emulator (ideal voltage sources, 690 V line-to-line, 50 Hz); the AFE is connected between
-% phases a and b, the PLL reads the three phase voltages. No fault applied (both enables at 0): the fault data are
-% those of the legacy test 25.4 (75 % dip on two phases, variant D, from 0.75 s for 915 ms)
+% three-phase grid emulator (ideal voltage sources, 690 V line-to-line, 50 Hz) behind the short-circuit impedance of
+% a 1 MVA distribution transformer: blocks Ltr_a, Ltr_b, Ltr_c of the subsystem grid (inductance L_eq with series
+% resistance R_eq per phase) between grid_emulator and threephase_vi_measures, so the PLL, the power meter and the
+% logged ug_abc see the voltage at the AFE side of the transformer. ucc 5 % is the minimum of IEC 60076-5 for 631 to
+% 1250 kVA; ur 1 % means 10 kW load losses at 1 MVA (EU 548/2014 limits for 1000 kVA: 10.5 kW from 2015, 7.6 kW from
+% 2021). The AFE is connected between phases a and b, the PLL reads the three phase voltages. No fault applied (both
+% enables at 0): the fault data are those of the legacy test 25.4 (75 % dip on two phases, variant D, from 0.75 s
+% for 915 ms)
 param.grid.application_voltage = 690;               % [V] rms line-to-line
 param.grid.f_nom = 50;                              % [Hz]
 param.grid.omega_nom = 2*pi*param.grid.f_nom;       % [rad/s]
-param.grid.pwr_nom = 1000e3;                        % [VA] grid/transformer power behind the emulator (bases, L_eq)
-param.grid.ucc = 5;                                 % [%] short-circuit voltage for L_eq (informative, ideal source in the model)
+param.grid.pwr_nom = 1000e3;                        % [VA] transformer that feeds the AFE (bases, impedance)
+param.grid.ucc = 5;                                 % [%] short-circuit voltage of the transformer
+param.grid.ur = 1;                                  % [%] resistive part of ucc (load losses/pwr_nom)
 param.grid.frt = grid_fault_param('two_phase_D', 0.75, 0.915, 0.75, 0, 0);
 param.grid.emu = grid_emulator_param(param.grid.application_voltage, param.grid.f_nom, param.grid.pwr_nom, ...
-    param.grid.ucc, param.grid.frt);
+    param.grid.ucc, param.grid.ur, param.grid.frt);
 %[text] ## Single-phase AFE
 %[text] ### Hardware
 % 225 kW nominal; the legacy per-unit bases of the library single-phase data set are kept (ubez 838.4 V, ibez 536.8 A,
@@ -117,6 +125,12 @@ param.afe.pwm.tc = param.glb_time.tc;               % [s]
 % enabled at 0.5 s, buffer voltage PI 2/18 with a 20 ms reference filter, buffer current PI 1/18)
 param.afe.ctrl = afe_ctrl_param(param.glb_time.ts_afe, param.grid.omega_nom);
 param.afe.ctrl.buffer.udc_pu_ref = param.afe.buffer.udc_pu_ref;     % [pu] read by the Step block of the buffer voltage loop
+% angle of the control: the FHT-PLL locks to the positive sequence of the three phase voltages, i.e. to the angle of
+% u_a. The AFE is connected between phases a and b: its voltage u_ab = u_a - u_b leads u_a by 30 deg. The block
+% add_theta_offset (subsystem phase PLL) adds this offset to the PLL angle, so the current reference, the dq current
+% PI and the 100 Hz ripple loop (2 theta) work on the angle of u_ab and the current is in phase with the AFE voltage
+% (pi/6 for a connection between a and b; 0 gives back the old behaviour, current in phase with u_a)
+param.afe.ctrl.pll.theta_offset = pi/6;             % [rad]
 
 % variants of the model: current controller (Simulink dq_vector_pi, or C-Caller dqvector_pi) and virtual beta of
 % the current (first harmonic tracker, SOGI, phase-shift filter, Simulink or C-Caller). Legacy flags
@@ -166,6 +180,12 @@ d.u_L_buf = 2*w*b.L_tot*d.i_buf_ac;                             % [V] voltage ac
 d.di_buf_sw_max = b.udc_ref/(8*param.time.fpwm*b.L_tot);        % [A] worst-case pk-pk switching ripple of the buffer current (unipolar, 2 fpwm)
 d.di_grid_sw_max = hw.udc_nom/(8*param.time.fpwm*hw.LFu1);      % [A] worst-case pk-pk switching ripple of the converter-side current
 d.c_buf_min_10pct = d.e_ripple/(0.5*((1.05*b.udc_ref)^2 - (0.95*b.udc_ref)^2));   % [F] buffer for a 10 % voltage swing
+% LCL resonance with the transformer inductance of the two phases in the grid-side branch
+d.L_grid = 2*param.grid.emu.L_eq;                              % [H] transformer inductance in the loop of the AFE (two phases)
+d.f_res = sqrt((hw.LFu1 + hw.LFu2 + d.L_grid)/(hw.LFu1*(hw.LFu2 + d.L_grid)*hw.CFu))/2/pi;   % [Hz] LCL resonance with
+                                                                %   the transformer (1007 Hz on a stiff grid)
+d.f_res_lim = 1/(6*param.glb_time.ts_afe);                      % [Hz] fs/6: converter-current feedback with 1.5 ts of delay
+                                                                %   is stable without active damping if f_res < fs/6
 % loop gains (plants in pu, static part): current loop, DC-link voltage loop, ripple loop (envelope)
 d.k_i = hw.udc_nom/(hw.ibez*hw.LFu);                            % [1/s] plant gain of the current loop (pu/pu), LCL seen as LFu
 d.f_c_i = param.afe.ctrl.kp_i*d.k_i/2/pi;                       % [Hz] crossover estimate of the current loop
@@ -183,6 +203,8 @@ fprintf('Buffer: %.0f J to store, %.1f mF at %.0f V (%.0f J) swings %.0f-%.0f V 
     b.ibez, d.m_buf, d.u_L_buf, d.di_buf_sw_max);
 fprintf('Loops (static estimates): current %.0f Hz, DC-link voltage %.1f Hz, buffer current %.0f Hz, ripple loop gain %.2f pu/pu\n', ...
     d.f_c_i, d.f_c_udc, d.f_c_buf_i, d.g_apd);
+fprintf('LCL with the transformer: resonance %.0f Hz (limit fs/6 = %.0f Hz for the converter-current feedback)\n', ...
+    d.f_res, d.f_res_lim);
 clear hw b w P d
 %[text] ## Power semiconductors
 % 1700 V module for the 1239 V link: Infineon FF1200R17IP5 (PrimePACK 3, 1200 A, values at 125 degC), one half bridge
