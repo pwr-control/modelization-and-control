@@ -12,13 +12,14 @@ method is described in the note *Active power decoupling of a single-phase AFE w
 | `init_model.m` | initialization: every number in the struct `param`, then it opens the model. Run it **from this folder** (the functions of `private/` are visible only to the files of this folder). |
 | `private/` | the parameter functions of this model (table below) |
 | `single_phase_afe.slx` | the model: three-phase grid emulator, LCL filter, two full bridges with IGBT loss and thermal models, DC link, current-source load, the whole control |
-| `plotting_results_sim_results.m` | post-processing of the logged results (reads `param.*`) |
+| `plotting_results.m` | figures of a run in gray levels, saved as PDF or EPS (vector graphics) with a settable line width: see *Plotting the results* |
+| `plotting_results_sim_results.m` | older post-processing script copied from another model: it loads `sim_results_50Hz_10kHz_2.mat`, which is not in this folder, and reads signals this model does not log (`mosfet_*`, `diode_bridge_rectifier_data_sim`, `grid_metering_sim`) |
 | `init_model_legacy.m` | the old flat init (shared template with seven clock domains), kept for the two companion models below, which still read the old names |
 | `debug_models/single_phase_afe_ideal.slx`, `debug_models/dcdc_buffer.slx` | companion study models on the legacy names (`single_phase_afe_ideal` also reads names the legacy init never defined: `Vdc_nom`, `Vac_FS`, `Xbez`, `adc11_quantization`, `Ld_fht1`, ...) |
 | `debug_models/test_thd.slx` | test of the online THD MATLAB Function; reads `glb_time.ts_afe` and a `grid_current` signal from the workspace |
 | `spectrum.m`, `power_losses_calculation.m`, `plant_estimator.m`, `virtual_phase_shift_filter_analysis.m` | older scripts, left as they were (the first two reference legacy variables that neither init defines) |
 | `claude_analysis/` | dimensioning check of October 2026: Python script, its printed output and the figures (PDF and PNG) |
-| `figures/` | EPS figures of the post-processing (git-ignored) |
+| `figures/` | PDF and EPS figures of `plotting_results.m`, one folder per run (git-ignored) |
 
 ## The model
 
@@ -68,7 +69,33 @@ Infineon FF1200R17IP5 (1700 V) with the loss and thermal model of the library
    `private/`, opens `single_phase_afe.slx`, closes the scopes and checks that every `param.*` name
    read by the model exists (`check_model_param_refs`).
 3. Run the simulation (`param.sim.simlength = 1.25` s; the ripple loop is enabled at
-   `param.afe.ctrl.apd.t_enable = 0.5` s) and `plotting_results_sim_results.m`.
+   `param.afe.ctrl.apd.t_enable = 0.5` s), save it if you want to keep it (`save sim_results_1`)
+   and plot it with `plotting_results` (next section).
+
+## Plotting the results
+
+`plotting_results.m` draws the logged signals in gray levels and saves each figure as vector
+graphics (PDF or EPS) in `figures/<name of the run>/`:
+
+```matlab
+plotting_results                         % right after a simulation (variables in the workspace)
+plotting_results('sim_results_2.mat')    % a saved run
+plotting_results('sim_results_2.mat', 'format', {'pdf', 'eps'}, 'line_width', 1.5, 'titles', false)
+```
+
+Settings (name-value pairs; the defaults are at the top of the file): `format` (`'pdf'`, `'eps'`
+or both), `line_width` and `axes_line_width` [pt], `gray_levels` and `line_styles` of the 1st to
+4th trace of one axes, `font_size`, `width` and `row_height` [cm], `titles`, `legend_location`,
+the windows (`n_periods`: steady state at the end of the run, `t_zoom`, `n_fft_periods`),
+`n_harmonics`, `f_max_spectrum`, `max_points`, `out_dir`, `visible`.
+
+Figures: `startup`, `grid`, `afe_bridge`, `afe_bridge_zoom`, `dclink_buffer`, `current_control`,
+`dclink_voltage_control`, `buffer_control`, `grid_current_thd`, `grid_current_spectrum`, and
+`igbt` when the thermal model is on. A trace keeps at most `max_points` points (the min and the
+max of each time bin, so the envelope of the switching ripple stays): one figure is 25 to 410 kB
+in PDF. The grid current is drawn from the grid into the AFE, like the bridge current (the grid
+emulator measures it positive into the grid). The script also prints the active and reactive
+power of the fundamental at the AFE terminals and the THD of the grid current.
 
 ## Parameter structure
 
@@ -234,3 +261,16 @@ switching). Output in `single_phase_afe_design_check_output.txt`, figures in `fi
 8. Load 275 kW on a 225 kW converter; bases of the legacy data set (838 V) against a 976 V grid
    peak; the PLL reads three phase voltages while the converter is single-phase; the grid has no
    impedance (no line inductance, no transformer).
+   December 2026 (`plotting_results` on `sim_results_2.mat`): because of that PLL the AFE current
+   is in phase with `u_a`, while the AFE is connected to `u_ab`, which leads `u_a` by 30°. At the
+   AFE terminals the current lags the voltage by 34°: P = 272 kW, Q = 182 kvar, cos φ = 0.83,
+   474 A rms instead of about 395 A. The 100 Hz pulsation the buffer has to take grows with it.
+   A +30° shift of the PLL angle, or a single-phase PLL on `u_ab`, would bring cos φ close to 1.
+9. December 2026 (`plotting_results` on `sim_results_2.mat`): the grid filter does not work as an
+   LCL. In `single_phase_inverter/grid_filter` the two 250 µH inductors are in the + and − lines on
+   the bridge side and the 200 µF capacitor is across the grid terminals, which sit on the ideal
+   grid source. The capacitor carries only its 50 Hz current (61 A peak) and none of the switching
+   ripple: the grid current has the same ripple as the bridge current (about 60 A peak-to-peak; the
+   10 kHz line is 1.5 % of the fundamental). The filter acts as one 500 µH inductor and there is no
+   resonance at 1007 Hz. For an LCL, one inductor (or a part of both) must be between the
+   capacitor and the grid.
