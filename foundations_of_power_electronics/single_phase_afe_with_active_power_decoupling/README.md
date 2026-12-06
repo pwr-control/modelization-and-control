@@ -11,23 +11,26 @@ method is described in the note *Active power decoupling of a single-phase AFE w
 |---|---|
 | `init_model.m` | initialization: every number in the struct `param`, then it opens the model. Run it **from this folder** (the functions of `private/` are visible only to the files of this folder). |
 | `private/` | the parameter functions of this model (table below) |
-| `single_phase_afe.slx` | the model: three-phase grid emulator, LCL filter, two full bridges with IGBT loss and thermal models, DC link, current-source load, the whole control |
+| `single_phase_afe.slx` | the model: three-phase grid emulator behind a transformer impedance, LCL filter, two full bridges with IGBT loss and thermal models, DC link, current-source load, the whole control |
 | `plotting_results.m` | figures of a run in gray levels, saved as PDF or EPS (vector graphics) with a settable line width: see *Plotting the results* |
 | `plotting_results_sim_results.m` | older post-processing script copied from another model: it loads `sim_results_50Hz_10kHz_2.mat`, which is not in this folder, and reads signals this model does not log (`mosfet_*`, `diode_bridge_rectifier_data_sim`, `grid_metering_sim`) |
-| `init_model_legacy.m` | the old flat init (shared template with seven clock domains), kept for the two companion models below, which still read the old names |
-| `debug_models/single_phase_afe_ideal.slx`, `debug_models/dcdc_buffer.slx` | companion study models on the legacy names (`single_phase_afe_ideal` also reads names the legacy init never defined: `Vdc_nom`, `Vac_FS`, `Xbez`, `adc11_quantization`, `Ld_fht1`, ...) |
+| `debug_models/single_phase_afe_ideal.slx`, `debug_models/dcdc_buffer.slx` | companion study models on the legacy names of the old flat init `init_model_legacy.m` (removed in 190d32f); `single_phase_afe_ideal` also reads names the legacy init never defined: `Vdc_nom`, `Vac_FS`, `Xbez`, `adc11_quantization`, `Ld_fht1`, ... |
 | `debug_models/test_thd.slx` | test of the online THD MATLAB Function; reads `glb_time.ts_afe` and a `grid_current` signal from the workspace |
 | `spectrum.m`, `power_losses_calculation.m`, `plant_estimator.m`, `virtual_phase_shift_filter_analysis.m` | older scripts, left as they were (the first two reference legacy variables that neither init defines) |
-| `claude_analysis/` | dimensioning check of October 2026: Python script, its printed output and the figures (PDF and PNG) |
+| `claude_analysis/` | dimensioning check of October 2026: Python script, its printed output and the figures (PDF and PNG); `single_phase_afe_grid_fixes_figure.py` draws `figures/single_phase_afe_grid_fixes.pdf` (grid side before and after, December 2026) from two saved runs |
 | `figures/` | PDF and EPS figures of `plotting_results.m`, one folder per run (git-ignored) |
 
 ## The model
 
 **Power stage.** The grid emulator gives the three phase voltages of a 690 V, 50 Hz grid (ideal
-sources, no impedance). The AFE is a full bridge connected between phases *a* and *b* through an
-LCL filter (250 µH + 200 µF with 50 mΩ + 250 µH, resonance 1007 Hz). The DC link is 2.4 mF
-(`hwdata.afe.CFi/3` of the legacy data set) and feeds a current-source load that ramps to 275 kW
-in 0.25 s. The ripple port is a second full bridge whose DC side is the buffer (1500 V reference)
+sources) behind the short-circuit impedance of a 1 MVA transformer (ucc 5 %, ur 1 %: 74.2 µH with
+4.76 mΩ per phase, blocks `Ltr_a`, `Ltr_b`, `Ltr_c` of the subsystem `grid`). The AFE is a full
+bridge connected between phases *a* and *b* through an LCL filter: 250 µH on the bridge side
+(`LFu1`, + line), 200 µF with 50 mΩ (`CFu`), 250 µH on the grid side (`LFu2`, − line); resonance
+1007 Hz on a stiff grid, 908 Hz with the transformer. The DC link is 2.4 mF
+(`hwdata.afe.CFi/3` of the legacy data set) and has a current source (block `load_current` of the
+subsystem `load`) that ramps to 222 A, 275 kW, in 0.25 s. The source injects this power into the
+DC link: the AFE works as an inverter and delivers about 272 kW to the grid (open point 10). The ripple port is a second full bridge whose DC side is the buffer (1500 V reference)
 and whose AC side is tied to the DC-link rails through two 250 µH inductors: seen from the DC link
 it is a boost stage, so the buffer voltage must stay above `udc`. Since December 2026 its two legs
 are T-type three-level legs (library `full_bridge_three_level_ttype_ideal_switch`, driven by
@@ -39,7 +42,9 @@ Infineon FF1200R17IP5 (1700 V) with the loss and thermal model of the library
 
 **Control** (all at `ts = 100 µs`, trigger at the bottom and at the top of the carrier):
 
-- FHT-PLL on the three grid voltages (phase θ);
+- FHT-PLL on the three grid voltages; the block `add_theta_offset` adds
+  `param.afe.ctrl.pll.theta_offset` = +30° to its angle, so θ is the angle of `u_ab`, the voltage of
+  the AFE (the PLL itself locks to `u_a`);
 - DC-link voltage PI (2/35, limit ±1.65 pu, reference step at 1 ms and 20 ms low-pass) → amplitude
   of the grid current, in phase with the voltage;
 - grid current: the measured current is α, the virtual β is built by a first harmonic tracker
@@ -93,8 +98,11 @@ Figures: `startup`, `grid`, `afe_bridge`, `afe_bridge_zoom`, `dclink_buffer`, `c
 `dclink_voltage_control`, `buffer_control`, `grid_current_thd`, `grid_current_spectrum`, and
 `igbt` when the thermal model is on. A trace keeps at most `max_points` points (the min and the
 max of each time bin, so the envelope of the switching ripple stays): one figure is 25 to 410 kB
-in PDF. The grid current is drawn from the grid into the AFE, like the bridge current (the grid
-emulator measures it positive into the grid). The script also prints the active and reactive
+in PDF. The grid current is drawn from the AFE into the grid (`−i_a`: the grid emulator measures `i_a`
+positive from the grid into the AFE), in the same direction as the bridge current, which is
+positive from the bridge towards the grid. In this model the AFE delivers the power (open point
+10): P > 0 is the power delivered to the grid, and Q > 0 (current behind `u_ab`) is reactive power
+delivered to the grid. The script also prints the active and reactive
 power of the fundamental at the AFE terminals and the THD of the grid current.
 
 ## Parameter structure
@@ -103,13 +111,13 @@ power of the fundamental at the AFE terminals and the THD of the grid current.
 |---|---|
 | `param.sim` | `simlength`, `tc` (Simscape step 1 µs), `use_thermal_model`, `nonlinear_iterations`, `check_param_refs` |
 | `param.time`, `param.glb_time` | PWM frequency, trigger, dead time, `tc_factor`; `glb_time = timing_param(param.time)` gives `ts_afe`, `fPWM_AFE`, `TRGO_AFE_double_update`, `dead_time_AFE`, `tc`, `Ns_afe`, ... (the names the blocks read) |
-| `param.grid` | application voltage, `f_nom`, `omega_nom`, `pwr_nom`, `ucc`; `emu = grid_emulator_param(...)` (bases `u2bez`, `i2bez`, references, `sof_50Hz` state space); `frt = grid_fault_param(...)` (fault of the legacy test, both enables at 0) |
+| `param.grid` | application voltage, `f_nom`, `omega_nom`, `pwr_nom` (transformer, 1 MVA), `ucc` 5 %, `ur` 1 %; `emu = grid_emulator_param(...)` (bases `u2bez`, `i2bez`, references, `sof_50Hz` state space, transformer impedance per phase `R_eq`, `L_eq` of the blocks `Ltr_a/b/c`); `frt = grid_fault_param(...)` (fault of the legacy test, both enables at 0) |
 | `param.afe.hw` | `afe_hw_param(690, 225e3, fpwm)`: the legacy single-phase data set (bases `ubez` 838.4 V, `ibez` 536.8 A, `udc_nom` 1239.4 V, `CFi`, LCL values) plus the grid figures (`u_pu` 1.164, `i_pu`, `m_nom`, `f_res`, ...) |
 | `param.afe.buffer` | ripple port: `C` (series value, each half is `2·C`), `L`, `RL`, `L_tot`, `udc_ref` 1500 V, `ibez` 750 A, `udc_pu_ref` (these were hard-coded in the blocks) |
 | `param.afe.pwm` | `fpwm`, `double_update`, `dead_time`, `tc` |
-| `param.afe.ctrl` | `afe_ctrl_param(ts, omega)`: all the gains (udc loop, current loop, FHT, SOGI, PLL, `di_obs` observer gains `ktheta`/`komega`, `apd` ripple loop, `buffer` loops); `balancing = np_balancing_param(ts, C_half, udc_nom, 750)`: neutral-point balancing (mask parameter `p` of `dclink_balancing_mfcn`) |
+| `param.afe.ctrl` | `afe_ctrl_param(ts, omega)`: all the gains (udc loop, current loop, FHT, SOGI, PLL, `di_obs` observer gains `ktheta`/`komega`, `apd` ripple loop, `buffer` loops); `pll.theta_offset` = π/6 (angle of `u_ab` from the PLL angle, set in the init); `balancing = np_balancing_param(ts, C_half, udc_nom, 750)`: neutral-point balancing (mask parameter `p` of `dclink_balancing_mfcn`) |
 | `param.afe.variant` | `current_ctrl_ccaller`, `beta_fht` (1), `beta_sogi`, `beta_phsh`, `beta_sogi_ccaller`, `beta_phsh_ccaller` (exactly one β variant active); `balancing_mfcn` (1: MATLAB Function balancing, 0: `dclink_balancing`) |
-| `param.afe.design` | informative figures: power pulsation, DC-link ripple, buffer energy and swing, switching ripples, static loop estimates |
+| `param.afe.design` | informative figures: power pulsation, DC-link ripple, buffer energy and swing, switching ripples, LCL resonance with the transformer (`f_res`, limit `f_res_lim` = fs/6), static loop estimates |
 | `param.afe.igbt`, `param.dev` | IGBT data set (`device_igbt_param`, FF1200R17IP5 embedded, other names through `device_data_load`) |
 | `param.meas` | ADC full scales and quantization |
 | `param.thermal` | heatsink object read by the bridge masks, ambient (water) temperature, loss estimate of the grid bridge |
@@ -124,7 +132,7 @@ power of the fundamental at the AFE terminals and the THD of the grid current.
 | `afe_hw_param(V, P, fpwm)` | hardware data and per-unit bases of the AFE, LCL and grid figures |
 | `afe_ctrl_param(ts, omega)` | every control gain; FHT and observer gains by closed-form pole placement (no toolbox) |
 | `np_balancing_param(ts, C_half, U_base, I_base)` | gains and limits of the neutral-point balancing (`param.afe.ctrl.balancing`) |
-| `grid_emulator_param(...)`, `grid_fault_param(...)` | grid emulator bases and references, fault definition |
+| `grid_emulator_param(V, f, S, ucc, ur, fault)`, `grid_fault_param(...)` | grid emulator bases and references, transformer impedance per phase, fault definition |
 | `device_igbt_param(name, fpwm, udc)` | IGBT data set and derived thermal/snubber values |
 | `battery_param(...)` | battery pack (copied from `interleaved_buck_converter/private`) |
 | `check_model_param_refs(model, param)` | lists the `param.*` names read by the model and reports the missing ones |
@@ -215,6 +223,70 @@ the 0.6 A balancing current.
 The grid current THD and the DC-link ripple do not change. With a scalar `m12` the new library
 modulator gives bit-identical results to the old one (whole 1.25 s run with `dclink_balancing`).
 
+## Grid side: PLL angle, LCL filter and transformer impedance (December 2026)
+
+Three changes in the model and in the init (open points 8 and 9 below):
+
+1. **Angle of the control.** The FHT-PLL locks to the positive sequence of the three phase voltages,
+   that is to the angle of `u_a`. The AFE is connected between phases *a* and *b*, and its voltage
+   `u_ab = u_a − u_b` leads `u_a` by 30°. The new block `add_theta_offset` (subsystem `phase PLL`,
+   with the Constant `theta_offset`) adds `param.afe.ctrl.pll.theta_offset = π/6` to the PLL angle
+   before the Goto `phase`, so the current reference, the dq current PI and the 100 Hz ripple loop
+   (at 2θ) work on the angle of `u_ab`. `theta_offset = 0` gives back the old behaviour. The scope
+   `grid_phase_hat_performance` now shows θ 30° ahead of the emulator angle. During an unbalanced
+   dip θ follows the positive sequence + 30°, not `u_ab` itself; a single-phase PLL on `u_ab` would
+   follow it exactly.
+2. **LCL filter.** In `single_phase_inverter/grid_filter` the capacitor `CFu` now sits between the
+   grid side of `LFu1` (+ line) and the bridge side of `LFu2` (− line): `LFu1` is the converter-side
+   inductor and `LFu2` the grid-side inductor. Before, both inductors were on the bridge side and
+   `CFu` was across the grid terminals. Resonance 1007 Hz on a stiff grid, 908 Hz with the
+   transformer (`param.afe.design.f_res`). The current loop feeds back the bridge current with 1.5
+   samples of delay: this is stable without active damping while the resonance is below fs/6 =
+   1667 Hz. Discrete model of the loop (kp 0.5, LCL + transformer): gain margin 5.1 dB, slowest
+   closed-loop pole |z| = 0.86 at 1320 Hz. The switching ripple of the bridge current doubles
+   (250 µH instead of 500 µH on the bridge side), the grid current gets almost none.
+3. **Transformer impedance.** Three inductors `Ltr_a`, `Ltr_b`, `Ltr_c` (inductance
+   `param.grid.emu.L_eq` with series resistance `param.grid.emu.R_eq`) between `grid_emulator` and
+   `threephase_vi_measures` in the subsystem `grid`: the short-circuit impedance of a 1 MVA
+   transformer with ucc 5 % (minimum of IEC 60076-5 for 631–1250 kVA) and ur 1 % (10 kW of load
+   losses; the EU limits for 1000 kVA are 10.5 kW from 2015 and 7.6 kW from 2021, regulation
+   548/2014): 4.76 mΩ and 74.2 µH per phase, X/R 4.9, short-circuit current 16.7 kA. The grid
+   measurements (PLL, power meter, logged `ug_abc`) are now at the AFE side of the transformer. The
+   emulator itself is still an ideal source. `grid_emulator_param` has the new argument `ur`.
+
+**Results** (R12, MATLAB R2026b, 1.25 s, 275 kW load, ripple loop on at 0.5 s, values over the
+last 10 periods; *before* = the model of dev f4a96a8 with the same init, *after* = this model; both
+with the unbalanced buffer of f4a96a8, 7.2 mF upper half and 3.6 mF lower half). The AFE works as
+an inverter (open point 10): P and Q are delivered to the grid, and the grid current is the current
+from the AFE into the grid:
+
+| | before | after |
+|---|---|---|
+| AFE terminals (`u_ab`, grid current): P, Q delivered to the grid | 272.0 kW, 181.8 kvar | 272.1 kW, 30.0 kvar |
+| power factor | 0.831 (grid current 33.8° behind `u_ab`) | 0.994 (grid current 6.3° behind `u_ab`) |
+| bridge current against `u_ab` | 29.2° behind | in phase (0.1° ahead) |
+| grid current rms / peak | 474 A / 713 A | 394 A / 571 A |
+| switching ripple of the grid current (above 2 kHz, pk-pk) | 62.8 A | 3.5 A |
+| largest line of the grid current near 10 kHz (9.6–10.4 kHz) | 12.1 A | 0.10 A |
+| switching ripple of the bridge current (pk-pk) | 62.8 A | 130 A |
+| largest line 600–2000 Hz in the grid current | 0.77 A (850 Hz) | 0.53 A (1250 Hz) |
+| 3rd, 5th, 7th harmonic of the grid current | 9.4, 2.6, 1.5 A | 10.2, 2.2, 1.3 A |
+| THD of the grid current (2–50) | 1.51 % | 1.92 % |
+| THD of `u_ab` at the AFE terminals | 0 (ideal source) | 0.22 % |
+| 100 Hz buffer current / buffer swing pk-pk | 262 A / 291 V | 220 A / 245 V |
+| 100 Hz ripple of `udc` | 13.6 V | 12.4 V |
+
+The 30 kvar left are the 200 µF capacitor (62 A peak at 50 Hz, 90° ahead of `u_ab`): the dq PI
+keeps the bridge current in phase with `u_ab`, the capacitor takes its current from it, and the
+current into the grid lags `u_ab` by 6.3°. A q-current reference equal to the capacitor current (the
+Constant `iq_ref` is 0) would cancel it. The harmonic currents hardly change in amperes; the THD in
+percent grows because the fundamental is 17 % smaller. The 3rd harmonic comes from the 100 Hz ripple
+of `udc` through the DC-link voltage PI (open point 6). With less apparent power the 100 Hz power
+pulsation is smaller, and so are the buffer current and swing.
+Figures: `plotting_results` on the two runs, and `claude_analysis/figures/single_phase_afe_grid_fixes.pdf`
+(grid voltage and current, ripple at the current peak, spectrum of the grid current, before and
+after).
+
 ## Dimensioning check
 
 `claude_analysis/single_phase_afe_design_check.py` (Python 3 with numpy, scipy, matplotlib; run it
@@ -263,9 +335,14 @@ switching). Output in `single_phase_afe_design_check_output.txt`, figures in `fi
    impedance (no line inductance, no transformer).
    December 2026 (`plotting_results` on `sim_results_2.mat`): because of that PLL the AFE current
    is in phase with `u_a`, while the AFE is connected to `u_ab`, which leads `u_a` by 30°. At the
-   AFE terminals the current lags the voltage by 34°: P = 272 kW, Q = 182 kvar, cos φ = 0.83,
+   AFE terminals the current into the grid lags the voltage by 34°: P = 272 kW and Q = 182 kvar
+   delivered to the grid (the AFE works as an inverter, open point 10), cos φ = 0.83,
    474 A rms instead of about 395 A. The 100 Hz pulsation the buffer has to take grows with it.
    A +30° shift of the PLL angle, or a single-phase PLL on `u_ab`, would bring cos φ close to 1.
+   **Fixed** (see *Grid side* above): the PLL angle gets +30° (`add_theta_offset`), and the grid
+   now has the short-circuit impedance of a 1 MVA transformer (5 %, `Ltr_a/b/c`). At the AFE
+   terminals: cos φ 0.994, 394 A rms, 30 kvar left from the filter capacitor. Still open: the load
+   above the rating, the legacy bases, and the three-phase PLL during unbalanced dips.
 9. December 2026 (`plotting_results` on `sim_results_2.mat`): the grid filter does not work as an
    LCL. In `single_phase_inverter/grid_filter` the two 250 µH inductors are in the + and − lines on
    the bridge side and the 200 µF capacitor is across the grid terminals, which sit on the ideal
@@ -274,3 +351,15 @@ switching). Output in `single_phase_afe_design_check_output.txt`, figures in `fi
    10 kHz line is 1.5 % of the fundamental). The filter acts as one 500 µH inductor and there is no
    resonance at 1007 Hz. For an LCL, one inductor (or a part of both) must be between the
    capacitor and the grid.
+   **Fixed** (see *Grid side* above): `CFu` now sits between `LFu1` (bridge side) and `LFu2` (grid
+   side). The switching ripple of the grid current falls from 62.8 A to 3.5 A peak-to-peak (10 kHz
+   line 0.10 A), resonance 908 Hz with the transformer, no sign of it in the grid current (largest
+   line between 600 and 2000 Hz: 0.53 A).
+10. December 2026: the current source on the DC link (`load_current` in the subsystem `load`, PS
+    Ramp → PS Saturation → Controlled Current Source) injects its 222 A into the DC link, so the AFE
+    works as an inverter: in steady state the bridge gives 273.5 kW and the grid gets 272.1 kW (the
+    1.4 kW in between are the filter losses), while at the start-up, when the DC link charges, the
+    AFE takes power from the grid. The source is named a load and the October check assumed a
+    rectifier. The decoupling works in both directions (the averaged simulation of October ran as a
+    rectifier, the runs of December as an inverter). If a load is meant, set the slope of `PS Ramp`
+    to `-param.load.i_slope` (the saturation limits are already ±`param.load.i_max`).

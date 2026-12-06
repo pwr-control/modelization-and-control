@@ -45,11 +45,13 @@ function plotting_results(results_file, varargin)
 %     grid_current_spectrum   harmonics and spectrum of the grid current (FFT, end of the run)
 %     igbt                    IGBT losses and temperatures (only when the thermal model is on)
 %
-%   The grid current is phase a of the grid emulator with the sign changed, so that it flows from
-%   the grid into the AFE like the bridge current (the AFE is connected between phases a and b:
-%   i_b = -i_a, i_c = 0). The script also prints the active and reactive power of the fundamental
-%   at the AFE terminals and the THD of the grid current. All the colors are gray levels and the
-%   files are exported with 'Colorspace' 'gray'.
+%   The grid current is phase a of the grid emulator with the sign changed: it flows from the AFE
+%   into the grid, in the same direction as the bridge current (the AFE is connected between
+%   phases a and b: i_b = -i_a, i_c = 0). The script also prints the active and reactive power of
+%   the fundamental at the AFE terminals, delivered to the grid (the current source on the DC link
+%   of single_phase_afe.slx injects 275 kW, so the AFE works as an inverter), and the THD of the
+%   grid current. All the colors are gray levels and the files are exported with 'Colorspace'
+%   'gray'.
 
 %% Settings (defaults)
 plt.format = 'pdf';
@@ -113,9 +115,11 @@ t_end = t(end);
 win_full = [0, t_end];
 win_steady = [t_end - plt.n_periods/f_grid, t_end];
 
-% grid current: phase a, from the grid into the AFE. The grid emulator measures it positive into
-% the grid (mean(u_ab*i_a) < 0 while the AFE takes power), the AFE bridge current is positive
-% into the bridge: with the sign changed both currents have the same direction in the plots.
+% grid current: phase a, from the AFE into the grid. The grid emulator measures i_a positive from
+% the grid into the AFE (mean(u_ab*i_a) > 0 at the start-up, while the DC link charges; < 0 in
+% steady state, when the AFE delivers the power of the DC source), and the AFE bridge current is
+% positive from the bridge towards the grid: with the sign changed both currents have the same
+% direction in the plots.
 ig = -res.ig_abc_sim(:, 1);
 k_last = t >= t_end - 1/f_grid;
 t_last = t(k_last);
@@ -148,8 +152,9 @@ if has(res, {'ug_abc_sim'})
     I1 = 2*sum(ig(k).*rot)/N;                               % [A] peak phasor
     P = real(U1*conj(I1))/2;
     Q = imag(U1*conj(I1))/2;                                % > 0: the current lags u_ab
-    fprintf(['  fundamental at the AFE terminals: U = %.1f V rms, I = %.1f A rms, P = %.1f kW, ' ...
-        'Q = %.1f kvar, cos(phi) = %.3f\n'], abs(U1)/sqrt(2), abs(I1)/sqrt(2), P/1e3, Q/1e3, P/hypot(P, Q));
+    fprintf(['  fundamental at the AFE terminals, delivered to the grid: U = %.1f V rms, I = %.1f A rms, ' ...
+        'P = %.1f kW, Q = %.1f kvar, cos(phi) = %.3f\n'], abs(U1)/sqrt(2), abs(I1)/sqrt(2), P/1e3, Q/1e3, ...
+        abs(P)/hypot(P, Q));
     fig = new_figure(2, plt);
     ax = gobjects(2, 1);
     ax(1) = panel(fig, 2, 1, t, u_ab, {'$u_{ab}^{g}$'}, win_steady, '$u/\mathrm{V}$', ...
