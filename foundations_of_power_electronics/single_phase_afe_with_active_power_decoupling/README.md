@@ -109,7 +109,7 @@ power of the fundamental at the AFE terminals and the THD of the grid current.
 
 ## Video of the decoupling
 
-`decoupling_video.m` writes a video (MP4, H.264, 1920 × 1080 px, 60 frames/s, 10 s) of the start of
+`decoupling_video.m` writes a video (MP4, H.264, 1920 × 1080 px, 60 frames/s, 20 s) of the start of
 the active power decoupling, from the steady state without decoupling into the steady state with it.
 On top, four panels with one trace each and fixed y axes, in a window of 100 ms (5 grid periods):
 DC-link voltage `u_dc`, output current of the inverter into the grid (after the LCL filter, `−i_a` as in
@@ -118,8 +118,8 @@ over the whole video (0.7 to 2.0 s) as a band from its lowest to its highest val
 with a box on the window shown on top; the right edge of the box is the time of the frame. In the
 default `'trigger'` mode the window moves by whole grid periods from the start of the decoupling, as on
 an oscilloscope triggered by the grid voltage: the waveforms stand still while their amplitude changes,
-and the time labels run (one grid line per grid period). The window moves on about six times per second
-of video, and the frames in between repeat the picture. In the `'sweep'` mode the window is fixed
+and the time labels run (one grid line per grid period). The window moves on about three times per
+second of video, and the frames in between repeat the picture. In the `'sweep'` mode the window is fixed
 (time axis 0 to 100 ms) and a cursor writes the data of the current sweep over the
 previous one; in the `'scroll'` mode the window slides at constant speed over the run. The data with
 the decoupling on is shaded, and the numbers on the right of each panel title are computed over the
@@ -157,10 +157,10 @@ also saved as PNG, to check the layout), `visible`. The frames are drawn off scr
 reduced once to the min and max of fixed time bins of about one pixel, so the switching ripple keeps
 its envelope and the traces do not flicker in the scroll mode.
 
-Run of the video (R12, MATLAB R2026b): the 2 s run takes 14 min, then the video 1 to 1.5 min in the
-trigger mode, where only 61 of the 600 frames are drawn (5 MB, light or dark). The sweep and scroll
-modes draw every frame and took about 3 min (with a 200 ms window and no overview: 5 MB in the sweep
-mode, 70 MB in the scroll mode, whose size hardly depends on `quality`). Before the start (0.6 to
+Run of the video (R12, MATLAB R2026b): the 2 s run takes 14 min, then the video about 1 min in the
+trigger mode, where only 61 of the 1200 frames are drawn (6 MB, light or dark). The sweep and scroll
+modes draw every frame: about 3 min for a 10 s video (with a 200 ms window and no overview: 5 MB in the
+sweep mode, 70 MB in the scroll mode, whose size hardly depends on `quality`). Before the start (0.6 to
 1.0 s) `u_dc` has 314 V peak to peak at 100 Hz and the grid current 12.6 % THD (397 A rms). After the
 start the ripple of `u_dc` is 100 V peak to peak after 0.28 s and 40 V after 0.56 s; in the last
 200 ms (1.8 to 2.0 s) `u_dc` has 22 V peak to peak and the grid current 1.4 % THD, while the buffer

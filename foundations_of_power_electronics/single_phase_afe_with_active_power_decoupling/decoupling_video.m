@@ -75,7 +75,7 @@ function varargout = decoupling_video(results_file, varargin)
 
 %% Settings (defaults)
 vid.mode = 'trigger';
-vid.duration = 10;                          % [s]
+vid.duration = 20;                          % [s] the window moves on about 3 times per second
 vid.window = 0.1;                           % [s] 5 grid periods
 vid.t_first = [];                           % [s]
 vid.t_last = [];                            % [s]
