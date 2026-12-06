@@ -13,6 +13,7 @@ method is described in the note *Active power decoupling of a single-phase AFE w
 | `private/` | the parameter functions of this model (table below) |
 | `single_phase_afe.slx` | the model: three-phase grid emulator behind a transformer impedance, LCL filter, two full bridges with IGBT loss and thermal models, DC link, current-source load, the whole control |
 | `plotting_results.m` | figures of a run in gray levels, saved as PDF or EPS (vector graphics) with a settable line width: see *Plotting the results* |
+| `decoupling_video.m` | video (MP4) of the start of the active power decoupling: a 200 ms window slides over a run from the steady state without decoupling into the steady state with it (DC-link voltage, output current of the inverter, buffer current and voltage): see *Video of the decoupling* |
 | `plotting_results_sim_results.m` | older post-processing script copied from another model: it loads `sim_results_50Hz_10kHz_2.mat`, which is not in this folder, and reads signals this model does not log (`mosfet_*`, `diode_bridge_rectifier_data_sim`, `grid_metering_sim`) |
 | `debug_models/single_phase_afe_ideal.slx`, `debug_models/dcdc_buffer.slx` | companion study models on the legacy names of the old flat init `init_model_legacy.m` (removed in 190d32f); `single_phase_afe_ideal` also reads names the legacy init never defined: `Vdc_nom`, `Vac_FS`, `Xbez`, `adc11_quantization`, `Ld_fht1`, ... |
 | `debug_models/test_thd.slx` | test of the online THD MATLAB Function; reads `glb_time.ts_afe` and a `grid_current` signal from the workspace |
@@ -54,7 +55,7 @@ Infineon FF1200R17IP5 (1700 V) with the loss and thermal model of the library
   reference;
 - ripple loop: double-integrator observer of `udc_pu` (a wide band-pass around 100 Hz, output
   `v_hat/omega_base`) → phase-shift filter at 2·f (+90°, sign changed) gives the quadrature signal →
-  αβ→dq at 2θ → vector PI (1/18, limit 1, enabled at 0.5 s) → dq→αβ at 2θ, **β output** → 100 Hz
+  αβ→dq at 2θ → vector PI (1/18, limit 1, enabled at `param.sim.t_apd_enable` = 0.5 s) → dq→αβ at 2θ, **β output** → 100 Hz
   component of the buffer current reference. The β output lags the detected vector by 90° and
   compensates the integrator of the DC-link capacitor, so the vector PI sees a plant with almost
   no phase (−9° in total);
@@ -74,8 +75,9 @@ Infineon FF1200R17IP5 (1700 V) with the loss and thermal model of the library
    `private/`, opens `single_phase_afe.slx`, closes the scopes and checks that every `param.*` name
    read by the model exists (`check_model_param_refs`).
 3. Run the simulation (`param.sim.simlength = 1.25` s; the ripple loop is enabled at
-   `param.afe.ctrl.apd.t_enable = 0.5` s), save it if you want to keep it (`save sim_results_1`)
-   and plot it with `plotting_results` (next section).
+   `param.sim.t_apd_enable = 0.5` s, which `afe_ctrl_param` puts in `param.afe.ctrl.apd.t_enable`),
+   save it if you want to keep it (`save sim_results_1`) and plot it with `plotting_results` (next
+   section) or make the video with `decoupling_video` (see *Video of the decoupling*).
 
 ## Plotting the results
 
@@ -105,17 +107,58 @@ positive from the bridge towards the grid. In this model the AFE delivers the po
 delivered to the grid. The script also prints the active and reactive
 power of the fundamental at the AFE terminals and the THD of the grid current.
 
+## Video of the decoupling
+
+`decoupling_video.m` writes a video (MP4, H.264, 1920 × 1080 px, 60 frames/s, 10 s) of the start of
+the active power decoupling: a window of 200 ms slides at constant speed over the run, from the steady
+state without decoupling into the steady state with it. Four panels, one trace each, with fixed y axes:
+DC-link voltage `u_dc`, output current of the inverter into the grid (after the LCL filter, `−i_a` as in
+`plotting_results`), buffer current `i_buf`, buffer voltage `u_buf`. The part of the window with the
+decoupling on is shaded, and the number on the right of each panel title is computed over the last
+grid period of the window: peak-to-peak ripple of `u_dc`, THD of the current (harmonics 2 to 50),
+100 Hz amplitude of `i_buf`, peak-to-peak swing of `u_buf`.
+
+The run needs a steady state before the ripple loop starts. In `init_model.m` set
+`param.sim.simlength = 2` and `param.sim.t_apd_enable = 1`: the current source reaches its full power
+at 0.25 s, the ripple loop starts at 1 s and has 1 s to settle. Then
+
+```matlab
+init_model                                  % with simlength = 2 and t_apd_enable = 1
+sim(model);
+save sim_results_video
+decoupling_video('sim_results_video.mat')   % -> figures/sim_results_video/decoupling_video.mp4
+decoupling_video('sim_results_video.mat', 'duration', 15, 'current', 'bridge', 'readouts', false)
+```
+
+Settings (name-value pairs; the defaults are at the top of the file): `duration`, `window`, `t_first`
+and `t_last` (right edge of the window in the first and in the last frame: by default one window
+before the start of the decoupling, and the end of the run), `frame_rate`, `width`, `height`, `current`
+(`'grid'`, or `'bridge'` for the AFE bridge current with its switching ripple), `t_enable` (read from
+`param` by default), `readouts`, `shade`, `line_width`, `font_size`, `color`, `quality`, `out_file`,
+`preview` (frames also saved as PNG, to check the layout), `visible`. The frames are drawn off screen
+with `print -RGBImage` at 100 dpi, so the size of the video does not depend on the screen; each trace
+is reduced once to the min and max of fixed time bins of about one pixel, so the switching ripple
+keeps its envelope and the traces do not flicker while they scroll.
+
+Run of the video (R12, MATLAB R2026b, 2 s run in 14 min, then the 600 frames in 3 min, 70 MB; the size hardly
+depends on `quality`): before the start (0.6 to
+1.0 s) `u_dc` has 314 V peak to peak at 100 Hz and the grid current 12.6 % THD (397 A rms). After the
+start the ripple of `u_dc` is 100 V peak to peak after 0.28 s and 40 V after 0.56 s; in the last
+200 ms (1.8 to 2.0 s) `u_dc` has 22 V peak to peak and the grid current 1.4 % THD, while the buffer
+carries 225 A at 100 Hz and swings 247 V peak to peak around 1500 V (halves balanced within 0.1 V).
+The ripple is still going down slowly at 2 s (14 V in the last grid period).
+
 ## Parameter structure
 
 | Group | Content |
 |---|---|
-| `param.sim` | `simlength`, `tc` (Simscape step 1 µs), `use_thermal_model`, `nonlinear_iterations`, `check_param_refs` |
+| `param.sim` | `simlength`, `t_apd_enable` (start of the ripple loop), `tc` (Simscape step 1 µs), `use_thermal_model`, `nonlinear_iterations`, `check_param_refs` |
 | `param.time`, `param.glb_time` | PWM frequency, trigger, dead time, `tc_factor`; `glb_time = timing_param(param.time)` gives `ts_afe`, `fPWM_AFE`, `TRGO_AFE_double_update`, `dead_time_AFE`, `tc`, `Ns_afe`, ... (the names the blocks read) |
 | `param.grid` | application voltage, `f_nom`, `omega_nom`, `pwr_nom` (transformer, 1 MVA), `ucc` 5 %, `ur` 1 %; `emu = grid_emulator_param(...)` (bases `u2bez`, `i2bez`, references, `sof_50Hz` state space, transformer impedance per phase `R_eq`, `L_eq` of the blocks `Ltr_a/b/c`); `frt = grid_fault_param(...)` (fault of the legacy test, both enables at 0) |
 | `param.afe.hw` | `afe_hw_param(690, 225e3, fpwm)`: the legacy single-phase data set (bases `ubez` 838.4 V, `ibez` 536.8 A, `udc_nom` 1239.4 V, `CFi`, LCL values) plus the grid figures (`u_pu` 1.164, `i_pu`, `m_nom`, `f_res`, ...) |
 | `param.afe.buffer` | ripple port: `C` (series value, each half is `2·C`), `L`, `RL`, `L_tot`, `udc_ref` 1500 V, `ibez` 750 A, `udc_pu_ref` (these were hard-coded in the blocks) |
 | `param.afe.pwm` | `fpwm`, `double_update`, `dead_time`, `tc` |
-| `param.afe.ctrl` | `afe_ctrl_param(ts, omega)`: all the gains (udc loop, current loop, FHT, SOGI, PLL, `di_obs` observer gains `ktheta`/`komega`, `apd` ripple loop, `buffer` loops); `pll.theta_offset` = π/6 (angle of `u_ab` from the PLL angle, set in the init); `balancing = np_balancing_param(ts, C_half, udc_nom, 750)`: neutral-point balancing (mask parameter `p` of `dclink_balancing_mfcn`) |
+| `param.afe.ctrl` | `afe_ctrl_param(ts, omega, t_apd_enable)`: all the gains (udc loop, current loop, FHT, SOGI, PLL, `di_obs` observer gains `ktheta`/`komega`, `apd` ripple loop, `buffer` loops); `pll.theta_offset` = π/6 (angle of `u_ab` from the PLL angle, set in the init); `balancing = np_balancing_param(ts, C_half, udc_nom, 750)`: neutral-point balancing (mask parameter `p` of `dclink_balancing_mfcn`) |
 | `param.afe.variant` | `current_ctrl_ccaller`, `beta_fht` (1), `beta_sogi`, `beta_phsh`, `beta_sogi_ccaller`, `beta_phsh_ccaller` (exactly one β variant active); `balancing_mfcn` (1: MATLAB Function balancing, 0: `dclink_balancing`) |
 | `param.afe.design` | informative figures: power pulsation, DC-link ripple, buffer energy and swing, switching ripples, LCL resonance with the transformer (`f_res`, limit `f_res_lim` = fs/6), static loop estimates |
 | `param.afe.igbt`, `param.dev` | IGBT data set (`device_igbt_param`, FF1200R17IP5 embedded, other names through `device_data_load`) |
@@ -130,7 +173,7 @@ power of the fundamental at the AFE terminals and the THD of the grid current.
 |---|---|
 | `timing_param(t)` | clock domain of the two bridges (and the legacy DAB domain of the battery estimator) |
 | `afe_hw_param(V, P, fpwm)` | hardware data and per-unit bases of the AFE, LCL and grid figures |
-| `afe_ctrl_param(ts, omega)` | every control gain; FHT and observer gains by closed-form pole placement (no toolbox) |
+| `afe_ctrl_param(ts, omega, t_apd_enable)` | every control gain and the start of the ripple loop; FHT and observer gains by closed-form pole placement (no toolbox) |
 | `np_balancing_param(ts, C_half, U_base, I_base)` | gains and limits of the neutral-point balancing (`param.afe.ctrl.balancing`) |
 | `grid_emulator_param(V, f, S, ucc, ur, fault)`, `grid_fault_param(...)` | grid emulator bases and references, transformer impedance per phase, fault definition |
 | `device_igbt_param(name, fpwm, udc)` | IGBT data set and derived thermal/snubber values |

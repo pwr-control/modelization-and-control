@@ -9,7 +9,8 @@
 %[text] the three grid voltages, its angle shifted by +30 deg to the angle of u_ab (the AFE voltage); buffer: DC
 %[text] voltage PI -> DC current reference, 100 Hz ripple loop (derivative observer of
 %[text] udc_pu -> quadrature pair at 2f -> dq at 2 theta -> vector PI -> current reference at 100 Hz) -> buffer current PI
-%[text] with udc_pu feed-forward -> PWM of the ripple port. The ripple loop is enabled at 0.5 s. Neutral point of the
+%[text] with udc_pu feed-forward -> PWM of the ripple port. The ripple loop is enabled at param.sim.t_apd_enable (0.5 s;
+%[text] decoupling_video.m wants a run of 2 s with the ripple loop enabled at 1 s). Neutral point of the
 %[text] buffer: balancing controller (variant: PI added to m, or MATLAB Function with a common-mode offset of the legs).
 %[text] All parameters are local: the numbers are in this script and the parameter functions are in ./private
 %[text] (timing_param, afe_hw_param, afe_ctrl_param, np_balancing_param, grid_emulator_param, grid_fault_param,
@@ -50,6 +51,9 @@ fprintf('%s init: local parameter functions in private/: %s\n', model, strjoin({
 clear local_functions library_path
 %[text] ## Simulation
 param.sim.simlength = 1.25;                 % [s] model StopTime
+param.sim.t_apd_enable = 0.5;               % [s] the 100 Hz ripple loop (active power decoupling) is enabled at
+                                            %     this time (param.afe.ctrl.apd.t_enable). For decoupling_video:
+                                            %     simlength = 2 and t_apd_enable = 1 (steady state before it)
 param.sim.tc = 1e-6;                        % [s] logging base, model MaxStep (ode23tb) and step of the Simscape
                                             %     local solvers (glb_time.tc): ts/100 at fpwm = 5 kHz, double update
 param.sim.use_thermal_model = 0;            % IGBT bridges with the simple two-thermal-port loss model
@@ -122,8 +126,8 @@ param.afe.pwm.tc = param.glb_time.tc;               % [s]
 %[text] ### Control
 % all the gains are in private/afe_ctrl_param (legacy values: udc loop 2/35 with a 20 ms reference filter, current
 % vector PI 0.5/45 with u_lim 1, FHT delta 0.05 with observer poles [-1 -4] w, PLL 1/80, ripple loop vector PI 1/18
-% enabled at 0.5 s, buffer voltage PI 2/18 with a 20 ms reference filter, buffer current PI 1/18)
-param.afe.ctrl = afe_ctrl_param(param.glb_time.ts_afe, param.grid.omega_nom);
+% enabled at param.sim.t_apd_enable, buffer voltage PI 2/18 with a 20 ms reference filter, buffer current PI 1/18)
+param.afe.ctrl = afe_ctrl_param(param.glb_time.ts_afe, param.grid.omega_nom, param.sim.t_apd_enable);
 param.afe.ctrl.buffer.udc_pu_ref = param.afe.buffer.udc_pu_ref;     % [pu] read by the Step block of the buffer voltage loop
 % angle of the control: the FHT-PLL locks to the positive sequence of the three phase voltages, i.e. to the angle of
 % u_a. The AFE is connected between phases a and b: its voltage u_ab = u_a - u_b leads u_a by 30 deg. The block
