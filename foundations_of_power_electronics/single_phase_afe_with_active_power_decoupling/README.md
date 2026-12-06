@@ -14,8 +14,8 @@ method is described in the note *Active power decoupling of a single-phase AFE w
 | `single_phase_afe.slx` | the model: three-phase grid emulator, LCL filter, two full bridges with IGBT loss and thermal models, DC link, current-source load, the whole control |
 | `plotting_results_sim_results.m` | post-processing of the logged results (reads `param.*`) |
 | `init_model_legacy.m` | the old flat init (shared template with seven clock domains), kept for the two companion models below, which still read the old names |
-| `single_phase_afe_ideal.slx`, `dcdc_buffer.slx` | companion study models on the legacy names (`single_phase_afe_ideal` also reads names the legacy init never defined: `Vdc_nom`, `Vac_FS`, `Xbez`, `adc11_quantization`, `Ld_fht1`, ...) |
-| `test_thd.slx` | test of the online THD MATLAB Function; reads `glb_time.ts_afe` and a `grid_current` signal from the workspace |
+| `debug_models/single_phase_afe_ideal.slx`, `debug_models/dcdc_buffer.slx` | companion study models on the legacy names (`single_phase_afe_ideal` also reads names the legacy init never defined: `Vdc_nom`, `Vac_FS`, `Xbez`, `adc11_quantization`, `Ld_fht1`, ...) |
+| `debug_models/test_thd.slx` | test of the online THD MATLAB Function; reads `glb_time.ts_afe` and a `grid_current` signal from the workspace |
 | `spectrum.m`, `power_losses_calculation.m`, `plant_estimator.m`, `virtual_phase_shift_filter_analysis.m` | older scripts, left as they were (the first two reference legacy variables that neither init defines) |
 | `claude_analysis/` | dimensioning check of October 2026: Python script, its printed output and the figures (PDF and PNG) |
 | `figures/` | EPS figures of the post-processing (git-ignored) |
@@ -26,11 +26,15 @@ method is described in the note *Active power decoupling of a single-phase AFE w
 sources, no impedance). The AFE is a full bridge connected between phases *a* and *b* through an
 LCL filter (250 µH + 200 µF with 50 mΩ + 250 µH, resonance 1007 Hz). The DC link is 2.4 mF
 (`hwdata.afe.CFi/3` of the legacy data set) and feeds a current-source load that ramps to 275 kW
-in 0.25 s. The ripple port is a second full bridge whose DC side is the buffer capacitor (3.6 mF,
-2000 V reference) and whose AC side is tied to the DC-link rails through two 250 µH inductors:
-seen from the DC link it is a boost stage, so the buffer voltage must stay above `udc`. Both
-bridges use the Infineon FF1200R17IP5 (1700 V) with the loss and thermal model of the library
-(`use_thermal_model = 1`).
+in 0.25 s. The ripple port is a second full bridge whose DC side is the buffer (1500 V reference)
+and whose AC side is tied to the DC-link rails through two 250 µH inductors: seen from the DC link
+it is a boost stage, so the buffer voltage must stay above `udc`. Since December 2026 its two legs
+are T-type three-level legs (library `full_bridge_three_level_ttype_ideal_switch`, driven by
+`single_phase_three_levels_PWM_modulator`), and the buffer is two 7.2 mF capacitors in series
+(3.6 mF in total) with a 10 kΩ bleeder across each half: upper half `u1`, lower half `u2`, neutral
+point between them (see *Neutral-point balancing of the buffer* below). The grid bridge uses the
+Infineon FF1200R17IP5 (1700 V) with the loss and thermal model of the library
+(`use_thermal_model`, 0 in the init at present).
 
 **Control** (all at `ts = 100 µs`, trigger at the bottom and at the top of the carrier):
 
@@ -50,7 +54,11 @@ bridges use the Infineon FF1200R17IP5 (1700 V) with the loss and thermal model o
   no phase (−9° in total);
 - buffer current PI (1/18, ±1, base 750 A) with the feed-forward `udc_pu`; the sign of the loop is
   inverted (Gain −1 on reference and measurement) because the plant gain from the duty to the
-  current is negative; output = duty of the ripple-port bridge.
+  current is negative; output = duty of the ripple-port bridge;
+- neutral-point balancing of the buffer (Variant Source `balancing_variant`): either
+  `dclink_balancing` (PI 0.25/18 on `(u1 − u2)·sign(i)` added to the duty) or
+  `dclink_balancing_mfcn` (MATLAB Function `np_balancing_ctrl`, common-mode offset of the two legs,
+  default), see below.
 
 ## How to run
 
@@ -70,10 +78,10 @@ bridges use the Infineon FF1200R17IP5 (1700 V) with the loss and thermal model o
 | `param.time`, `param.glb_time` | PWM frequency, trigger, dead time, `tc_factor`; `glb_time = timing_param(param.time)` gives `ts_afe`, `fPWM_AFE`, `TRGO_AFE_double_update`, `dead_time_AFE`, `tc`, `Ns_afe`, ... (the names the blocks read) |
 | `param.grid` | application voltage, `f_nom`, `omega_nom`, `pwr_nom`, `ucc`; `emu = grid_emulator_param(...)` (bases `u2bez`, `i2bez`, references, `sof_50Hz` state space); `frt = grid_fault_param(...)` (fault of the legacy test, both enables at 0) |
 | `param.afe.hw` | `afe_hw_param(690, 225e3, fpwm)`: the legacy single-phase data set (bases `ubez` 838.4 V, `ibez` 536.8 A, `udc_nom` 1239.4 V, `CFi`, LCL values) plus the grid figures (`u_pu` 1.164, `i_pu`, `m_nom`, `f_res`, ...) |
-| `param.afe.buffer` | ripple port: `C`, `L`, `RL`, `L_tot`, `udc_ref` 2000 V, `ibez` 750 A, `udc_pu_ref` (these were hard-coded in the blocks) |
+| `param.afe.buffer` | ripple port: `C` (series value, each half is `2·C`), `L`, `RL`, `L_tot`, `udc_ref` 1500 V, `ibez` 750 A, `udc_pu_ref` (these were hard-coded in the blocks) |
 | `param.afe.pwm` | `fpwm`, `double_update`, `dead_time`, `tc` |
-| `param.afe.ctrl` | `afe_ctrl_param(ts, omega)`: all the gains (udc loop, current loop, FHT, SOGI, PLL, `di_obs` observer gains `ktheta`/`komega`, `apd` ripple loop, `buffer` loops) |
-| `param.afe.variant` | `current_ctrl_ccaller`, `beta_fht` (1), `beta_sogi`, `beta_phsh`, `beta_sogi_ccaller`, `beta_phsh_ccaller` (exactly one β variant active) |
+| `param.afe.ctrl` | `afe_ctrl_param(ts, omega)`: all the gains (udc loop, current loop, FHT, SOGI, PLL, `di_obs` observer gains `ktheta`/`komega`, `apd` ripple loop, `buffer` loops); `balancing = np_balancing_param(ts, C_half, udc_nom, 750)`: neutral-point balancing (mask parameter `p` of `dclink_balancing_mfcn`) |
+| `param.afe.variant` | `current_ctrl_ccaller`, `beta_fht` (1), `beta_sogi`, `beta_phsh`, `beta_sogi_ccaller`, `beta_phsh_ccaller` (exactly one β variant active); `balancing_mfcn` (1: MATLAB Function balancing, 0: `dclink_balancing`) |
 | `param.afe.design` | informative figures: power pulsation, DC-link ripple, buffer energy and swing, switching ripples, static loop estimates |
 | `param.afe.igbt`, `param.dev` | IGBT data set (`device_igbt_param`, FF1200R17IP5 embedded, other names through `device_data_load`) |
 | `param.meas` | ADC full scales and quantization |
@@ -88,6 +96,7 @@ bridges use the Infineon FF1200R17IP5 (1700 V) with the loss and thermal model o
 | `timing_param(t)` | clock domain of the two bridges (and the legacy DAB domain of the battery estimator) |
 | `afe_hw_param(V, P, fpwm)` | hardware data and per-unit bases of the AFE, LCL and grid figures |
 | `afe_ctrl_param(ts, omega)` | every control gain; FHT and observer gains by closed-form pole placement (no toolbox) |
+| `np_balancing_param(ts, C_half, U_base, I_base)` | gains and limits of the neutral-point balancing (`param.afe.ctrl.balancing`) |
 | `grid_emulator_param(...)`, `grid_fault_param(...)` | grid emulator bases and references, fault definition |
 | `device_igbt_param(name, fpwm, udc)` | IGBT data set and derived thermal/snubber values |
 | `battery_param(...)` | battery pack (copied from `interleaved_buck_converter/private`) |
@@ -107,6 +116,77 @@ bridges use the Infineon FF1200R17IP5 (1700 V) with the loss and thermal model o
   works with `udc_nom = 1239.4 V`; it now reads `param.afe.hw.udc_nom`. The grid measurements are
   scaled by `1/param.grid.emu.u2bez` and `1/param.afe.hw.ibez` as before (same values).
 - `glb_time.Ns_inv` → `param.glb_time.Ns_afe`.
+
+## Neutral-point balancing of the buffer (December 2026)
+
+The two T-type legs of the ripple port split the buffer in two halves: `u1` (from `udc(+)` to the
+neutral point `np`) and `u2` (from `np` to `udc(−)`), 7.2 mF each. Only the two 10 kΩ bleeders hold
+`np` in the middle by themselves (time constant about 70 s), so a controller has to keep
+`u1 − u2 ≈ 0`.
+
+**How the bridge moves the neutral point.** The three-level modulator gives leg 1 the reference
+`r1` and leg 2 the reference `r2` (states P, O, N). A leg with reference `r` spends the fraction
+`1 − |r|` of the period in the O state, connected to `np`. With the buffer current `i` entering
+leg 1 and leaving leg 2, the average current that the bridge pushes into `np` is
+
+    i_np = (|r2| − |r1|)·i          C_half·d(u1 − u2)/dt = −i_np
+
+- Up to now `r1 = m` and `r2 = −m`: `|r1| = |r2|`, so `i_np = 0` for any `m`.
+- `dclink_balancing` adds its PI output `Δm` to `m`: `r1 = m + Δm`, `r2 = −(m + Δm)`. Still
+  `|r1| = |r2|` and `i_np = 0`: it changes the bridge voltage (and the buffer current PI takes the
+  change back), not the neutral point. Two more points: the error is multiplied by `sign(i)` before
+  the PI, so with the 100 Hz current the integrator input changes sign every 5 ms and its average is
+  about zero; the integral part only follows the small DC part of the current (in the disturbance
+  run below it climbs to 0.11 before 0.5 s, while the current has a DC part, and then stays there).
+  And the hard `sign(i)` switches at every zero crossing of the current.
+- Adding the **same** offset `c` to both legs, `r1 = m + c`, `r2 = −m + c`, keeps the bridge voltage
+  (`r1 − r2 = 2m`) and gives `i_np = −2·c·sign(m)·i` (while `|c| < |m|`). This is the actuator. The
+  library modulator now takes `m12 = [m; c]` (a scalar `m12` works as before).
+
+**The new controller** (`dclink_balancing_mfcn`, MATLAB Function `np_balancing_ctrl`; the code
+explains every step):
+
+1. error `e = du_ref − (u1 − u2)` in pu of `udc_nom`;
+2. PI → requested balancing current `i_req` (pu of 750 A);
+3. with `c = k·sign(m·i)` the bridge gives on average `i_bal = 2·k·mean|i|`, so
+   `k = i_req/(2·mean|i|)`; `mean|i|` is a 20 ms low-pass of `|i|` with a floor `i_min = 0.05` pu, so
+   the loop gain does not depend on the load and `k` does not blow up at light load;
+4. `|k| ≤ min(c_lim, 1 − |m| − margin, |m| − margin)`: both legs stay inside the modulator range
+   and keep their sign (`c_lim = 0.15`, margin 0.02);
+5. `c = k·sign(m)·sat(i/i_band)`: the sign of the current is linear inside ±15 A, no chattering at
+   the zero crossings;
+6. anti-windup by back-calculation: the integrator gets `ki·e + k_aw·(i_ach − i_req)`, where
+   `i_ach = 2·k_limited·mean|i|` is the balancing current that the bridge can really give. It stops
+   when `c` is at its limit and when there is too little buffer current to work with.
+
+Design (`private/np_balancing_param.m`): averaged over 10 ms the plant is an integrator,
+`d(du)/dt = K_np·i_bal` with `K_np = 750 A/(7.2 mF·1239.4 V) = 84 1/s` in pu. PI crossover 5 Hz
+(20 times below the 100 Hz ripple): `kp = 0.374`, `ki = 2.94 1/s` (zero at 1.25 Hz, phase margin
+76°), `k_aw = ki/kp = 7.85 1/s`. The variant is chosen in the init:
+`param.afe.variant.balancing_mfcn = 1` (new, default) or `0` (`dclink_balancing`).
+
+**Results** (R12, MATLAB R2026b, 1.25 s, 275 kW load, ripple loop on at 0.5 s; disturbance =
+100 V initial imbalance and 1 kΩ instead of 10 kΩ across the lower half, which drains 0.68 A more
+from `u2` than from `u1`; figure `claude_analysis/figures/single_phase_afe_np_balancing.pdf`):
+
+| Case | `u1 − u2`, mean 0.45–0.5 s | mean 1.2–1.25 s | THD grid current, last 0.25 s | `udc` ripple pk-pk |
+|---|---|---|---|---|
+| `dclink_balancing`, no disturbance | +0.76 V | +0.77 V | 1.53 % | 37.5 V |
+| `dclink_balancing`, disturbance | +142 V | +199 V | 1.43 % | 33.0 V |
+| no balancing (`dclink_balancing` gains set to 0), disturbance | +142 V | +198 V | 1.52 % | 36.8 V |
+| new balancing, no disturbance | 0.00 V | −0.01 V | 1.53 % | 37.6 V |
+| new balancing, disturbance | +2.2 V | −0.5 V | 1.55 % | 37.2 V |
+
+`dclink_balancing` and no balancing give the same drift (the difference of `u1 − u2` stays below
+1 V over 1.25 s), although the PI of `dclink_balancing` puts 0.10–0.11 on average (0.18 peak) on the
+duty.
+With the new balancing and the disturbance `|u1 − u2|` is below 5 V after 0.31 s and below 2 V
+after 0.62 s. In the first 0.3 s the buffer current is small (mean `|i|` 16–22 A), so `|c|` goes
+up to 0.14 and follows the sign of the small current (the anti-windup keeps `i_req` bounded); later
+the 100 Hz buffer current (mean `|i|` 117–163 A) gives plenty of authority and `|c| ≈ 0.002` holds
+the 0.6 A balancing current.
+The grid current THD and the DC-link ripple do not change. With a scalar `m12` the new library
+modulator gives bit-identical results to the old one (whole 1.25 s run with `dclink_balancing`).
 
 ## Dimensioning check
 
@@ -129,12 +209,19 @@ switching). Output in `single_phase_afe_design_check_output.txt`, figures in `fi
 
 ## Open points found during the check
 
-1. The ripple-port bridge uses the same 1700 V module at 2000 V (118 % of the blocking voltage):
-   either a lower buffer voltage (1.79 mF would give ±5 % at 2000 V, 3.18 mF at 1500 V) or a higher
-   voltage class, or a buck-type ripple port below `udc`.
+1. The ripple-port bridge used the same 1700 V module at 2000 V (118 % of the blocking voltage).
+   December 2026: the buffer is at 1500 V with T-type legs (ideal switches in the model). In a
+   T-type leg the outer switches block the whole buffer voltage: up to 1596 V in steady state at
+   275 kW and 2063 V in the start-up (point 2), 94 % and 121 % of a 1700 V module. With NPC legs
+   every switch blocks one half (about 800 V, 1032 V in the start-up); the library has NPC bridges
+   since 2026-12-05 (`semiconductors_bridges`, same gate bus and the same three-level modulator).
 2. The buffer starts at 0 V and both voltage references ramp from 0 while the DC link is already at
    the rectified peak: the first milliseconds are a resonant precharge through the inductors and
    the udc PI asks for an inverting current until the reference passes the measured voltage.
+   December 2026: the buffer halves are now precharged to 750 V each, but the references still ramp
+   from 0: the DC link reaches 2023 V at 32 ms, the buffer 2063 V at 29 ms, the buffer current
+   −806/+749 A, and the buffer modulation sits at 1. Starting the buffer reference at the precharge
+   voltage (and the DC-link reference at the measured voltage) would avoid this.
 3. The feed-forward of the buffer current loop is `udc_pu` (≈ 1) while the duty of the ripple port
    is `udc/V_buffer` ≈ 0.62: the PI integrator holds the difference.
 4. The buffer voltage PI (kp 2) sees the 100 Hz swing of the buffer voltage and adds a 100 Hz

@@ -1,15 +1,17 @@
 %[text] # Single-phase AFE with active power decoupling
 %[text] Initialization of single_phase_afe.slx: full-bridge active front end between two phases of a 690 V grid
 %[text] (LCL filter 250 uH + 200 uF + 250 uH), DC link of 2.4 mF feeding a current-source load, and a second full
-%[text] bridge (the "ripple port") whose DC side is a 3.6 mF buffer capacitor at 2000 V and whose AC side is tied to
+%[text] bridge (the "ripple port", two T-type three-level legs) whose DC side is the buffer at 1500 V, two halves of
+%[text] 7.2 mF with the neutral point between them, and whose AC side is tied to
 %[text] the DC link through two 250 uH inductors. Control at 10 kHz (5 kHz PWM, double update): DC-link voltage PI ->
 %[text] amplitude of the grid current -> virtual alpha-beta (first harmonic tracker) dq vector PI -> PWM; FHT-PLL on
 %[text] the three grid voltages; buffer: DC voltage PI -> DC current reference, 100 Hz ripple loop (derivative observer of
 %[text] udc_pu -> quadrature pair at 2f -> dq at 2 theta -> vector PI -> current reference at 100 Hz) -> buffer current PI
-%[text] with udc_pu feed-forward -> PWM of the ripple port. The ripple loop is enabled at 0.5 s.
+%[text] with udc_pu feed-forward -> PWM of the ripple port. The ripple loop is enabled at 0.5 s. Neutral point of the
+%[text] buffer: balancing controller (variant: PI added to m, or MATLAB Function with a common-mode offset of the legs).
 %[text] All parameters are local: the numbers are in this script and the parameter functions are in ./private
-%[text] (timing_param, afe_hw_param, afe_ctrl_param, grid_emulator_param, grid_fault_param, device_igbt_param,
-%[text] battery_param, check_model_param_refs). The library is needed for the Simulink/Simscape blocks (modulators,
+%[text] (timing_param, afe_hw_param, afe_ctrl_param, np_balancing_param, grid_emulator_param, grid_fault_param,
+%[text] device_igbt_param, battery_param, check_model_param_refs). The library is needed for the Simulink/Simscape blocks (modulators,
 %[text] bridges, DC link, grid emulator, C-Caller functions) and for the IGBT data sets other than the embedded one.
 %[text] Run it from this folder (the functions of ./private are visible only to the files of this folder).
 %[text] The legacy flat init (shared template, seven clock domains, DAB/PSFBC/CLLC/machines) is kept as
@@ -91,7 +93,9 @@ param.afe.hw = afe_hw_param(param.grid.application_voltage, 225e3, param.time.fp
 %[text] ### Ripple port (buffer)
 % H-bridge with the buffer capacitor on its DC side and the AC side tied to the DC link through two inductors: a
 % boost-type ripple port, the buffer voltage must stay above udc. Numbers of the model (they were hard-coded in
-% the blocks): 3.6 mF (7.2 mF/2), 2 x 250 uH with 4 mOhm, 2000 V reference, current base 750 A of the acquisition.
+% the blocks): 3.6 mF (7.2 mF/2), 2 x 250 uH with 4 mOhm, 1500 V reference, current base 750 A of the acquisition.
+% The two legs are T-type (three levels): the buffer is two capacitors of 2*C = 7.2 mF in series (blocks Capacitor
+% and Capacitor1 of dclink_buffer, 10 kOhm bleeder across each), u1 = upper half, u2 = lower half.
 param.afe.buffer.C = 7.2e-3/2;                      % [F] buffer capacitor (ESR 1 uOhm in the block)
 param.afe.buffer.L = 250e-6;                        % [H] each of the two inductors between the bridge and the DC link
 param.afe.buffer.RL = 4e-3;                         % [Ohm] series resistance of each inductor
@@ -123,10 +127,22 @@ param.afe.variant.beta_sogi = 0;
 param.afe.variant.beta_phsh = 0;
 param.afe.variant.beta_sogi_ccaller = 0;
 param.afe.variant.beta_phsh_ccaller = 0;
+% neutral-point balancing of the buffer (Variant Source balancing_variant in dclink_power_decoupling):
+% 0 = dclink_balancing (PI on (u1 - u2)*sign(i) added to m: it changes the bridge voltage, not the neutral point,
+% see README), 1 = dclink_balancing_mfcn (MATLAB Function np_balancing_ctrl, common-mode offset of the two legs,
+% m12 = [m; c] to the three-level modulator: needs the library modulator with the two-element input m12)
+param.afe.variant.balancing_mfcn = 1;
 if sum([param.afe.variant.beta_fht param.afe.variant.beta_sogi param.afe.variant.beta_phsh ...
         param.afe.variant.beta_sogi_ccaller param.afe.variant.beta_phsh_ccaller]) ~= 1
     error('%s init: exactly one virtual-beta variant must be active', model);
 end
+%[text] ### Neutral-point balancing of the buffer
+%[text] The MATLAB Function np\_balancing\_ctrl (block dclink\_balancing\_mfcn) adds the same offset c to the two legs: leg 1 = m + c, leg 2 = -m + c. The bridge voltage stays m times the buffer voltage, only the time of each leg in the O state changes, and the bridge pushes the average current -2 c sign(m) i into the neutral point (i = buffer current). Control: PI on u1 - u2 gives the balancing current, divided by twice the average of the absolute buffer current it gives the amplitude of c, limited so that each leg stays inside the modulator range; anti-windup by back-calculation on the balancing current that the bridge can really give. Gains in private/np\_balancing\_param.
+param.afe.ctrl.balancing = np_balancing_param(param.glb_time.ts_afe, 2*param.afe.buffer.C, ...
+    param.afe.hw.udc_nom, param.afe.buffer.ibez);
+fprintf('NP balancing (variant balancing_mfcn = %d): plant %.1f 1/s, crossover %.0f Hz, kp = %.3f, ki = %.2f 1/s, k_aw = %.2f 1/s, |c| <= %.2f\n', ...
+    param.afe.variant.balancing_mfcn, param.afe.ctrl.balancing.K_np, param.afe.ctrl.balancing.f_c, ...
+    param.afe.ctrl.balancing.kp, param.afe.ctrl.balancing.ki, param.afe.ctrl.balancing.k_aw, param.afe.ctrl.balancing.c_lim);
 %[text] ### Design figures (informative)
 % single-phase power pulsation p(t) = P*(1 - cos(2wt)) at unity power factor: the DC link sees a current ripple of
 % amplitude P/udc at 2f, the capacitor alone would give a voltage ripple of amplitude P/(2w*C*udc); the energy that
