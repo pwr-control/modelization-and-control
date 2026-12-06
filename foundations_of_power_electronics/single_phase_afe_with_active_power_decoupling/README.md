@@ -135,8 +135,9 @@ windows of the last grid periods, fading, as on an oscilloscope with persistence
 
 The run needs a steady state before the ripple loop starts. In `init_model.m` set
 `param.sim.simlength = 2.5` and `param.sim.t_apd_enable = 1.5`: the current source reaches its full
-power at 0.25 s and the buffer settles by about 0.9 s (its mean voltage and the balance of its two
-halves), so the ripple loop starts from a settled state at 1.5 s and has 1 s to settle. Then
+power at 0.25 s, the mean voltage of the buffer settles by about 0.6 s and the balance of its two halves
+by about 1.3 s (within 0.1 V), so the ripple loop starts from a settled state at 1.5 s and has 1 s to
+settle. Then
 
 ```matlab
 init_model                                  % with simlength = 2.5 and t_apd_enable = 1.5
@@ -171,8 +172,8 @@ trigger mode, where only 61 of the 1440 frames are drawn (7.2 MB light, 6.5 MB d
 modes draw every frame: about 3 min for a 10 s video (with a 200 ms window and no overview: 5 MB in the
 sweep mode, 70 MB in the scroll mode, whose size hardly depends on `quality`). Before the start (1.1 to
 1.5 s) `u_dc` has 315 V peak to peak at 100 Hz and the grid current 12.6 % THD (397 A rms), and the two
-halves of the buffer are within 0.1 V of each other (with the start at 1 s of a 2 s run they were still
-0.4 to 0.6 V apart). After the start the ripple of `u_dc` is 100 V peak to peak after 0.28 s and 40 V
+halves of the buffer are within 0.1 V of each other from 1.3 s on (at 1 s, the start of a 2 s run, they
+were still 0.56 V apart). After the start the ripple of `u_dc` is 100 V peak to peak after 0.28 s and 40 V
 after 0.56 s; in the last 200 ms (2.3 to 2.5 s) `u_dc` has 21 V peak to peak and the grid current
 1.4 % THD, while the buffer carries 225 A at 100 Hz and swings 248 V peak to peak around 1500 V
 (halves balanced within 0.1 V). The ripple is still going down slowly at 2.5 s (13 V in the last grid

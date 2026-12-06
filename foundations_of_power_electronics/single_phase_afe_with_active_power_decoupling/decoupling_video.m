@@ -18,9 +18,9 @@ function varargout = decoupling_video(results_file, varargin)
 %
 %   The run needs a steady state without decoupling before the ripple loop starts. The run of the
 %   video has param.sim.simlength = 2.5 and param.sim.t_apd_enable = 1.5 in init_model.m: the current
-%   source on the DC link reaches its full power at 0.25 s, the buffer settles by about 0.9 s, the
-%   ripple loop starts at 1.5 s and has 1 s to settle. With the default run (1.25 s, ripple loop from
-%   0.5 s) the first window falls in the ramp of the source.
+%   source on the DC link reaches its full power at 0.25 s, the two halves of the buffer are balanced
+%   within 0.1 V from 1.3 s on, the ripple loop starts at 1.5 s and has 1 s to settle. With the default
+%   run (1.25 s, ripple loop from 0.5 s) the first window falls in the ramp of the source.
 %
 %   Settings (the defaults are in the first section of the code, change them there or pass them as
 %   name-value pairs):
