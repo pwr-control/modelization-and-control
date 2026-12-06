@@ -1,7 +1,7 @@
 function varargout = decoupling_video(results_file, varargin)
 %DECOUPLING_VIDEO  Video of the start of the active power decoupling of single_phase_afe, from the steady
 %   state without decoupling into the steady state with it. On top: DC-link voltage, output current of
-%   the single-phase inverter, buffer current and buffer voltage in a window of 200 ms. At the bottom:
+%   the single-phase inverter, buffer current and buffer voltage in a window of 100 ms. At the bottom:
 %   the DC-link voltage over the whole video, with a box that marks the window shown on top. In the
 %   'trigger' mode (default) the window moves by whole grid periods, as on an oscilloscope triggered by
 %   the grid voltage: the waveforms stand still while their amplitude changes and the time labels run.
@@ -34,8 +34,8 @@ function varargout = decoupling_video(results_file, varargin)
 %     window        [s] time span of the panels on top (sweep: a whole number of grid periods,
 %                   otherwise the waveforms drift)
 %     t_first       [s] time of the first frame (right edge of the window, or cursor); [] =
-%                   t_enable - window, so the video starts with one window of steady state before the
-%                   decoupling
+%                   t_enable - max(window, 0.2 s), so the video starts with at least 200 ms and one
+%                   whole window of steady state before the decoupling
 %     t_last        [s] time of the last frame; [] = end of the run
 %     frame_rate    [1/s] frames per second; the time moves at the average speed
 %                   (t_last - t_first)/duration (trigger: in steps of one grid period)
@@ -74,7 +74,7 @@ function varargout = decoupling_video(results_file, varargin)
 %% Settings (defaults)
 vid.mode = 'trigger';
 vid.duration = 10;                          % [s]
-vid.window = 0.2;                           % [s]
+vid.window = 0.1;                           % [s] 5 grid periods
 vid.t_first = [];                           % [s]
 vid.t_last = [];                            % [s]
 vid.frame_rate = 60;                        % [1/s]
@@ -198,7 +198,7 @@ if isempty(t_last)
 end
 t_first = vid.t_first;
 if isempty(t_first)
-    t_first = t_enable - vid.window;
+    t_first = t_enable - max(vid.window, 0.2);
 end
 T = 1/f_grid;                               % [s] grid period
 n_frames = max(2, round(vid.duration*vid.frame_rate));
