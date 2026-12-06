@@ -13,7 +13,7 @@ method is described in the note *Active power decoupling of a single-phase AFE w
 | `private/` | the parameter functions of this model (table below) |
 | `single_phase_afe.slx` | the model: three-phase grid emulator behind a transformer impedance, LCL filter, two full bridges with IGBT loss and thermal models, DC link, current-source load, the whole control |
 | `plotting_results.m` | figures of a run in gray levels, saved as PDF or EPS (vector graphics) with a settable line width: see *Plotting the results* |
-| `decoupling_video.m` | video (MP4) of the start of the active power decoupling, from the steady state without decoupling into the steady state with it: DC-link voltage, output current of the inverter, buffer current and voltage in a 200 ms window, standing still (sweep, default) or scrolling: see *Video of the decoupling* |
+| `decoupling_video.m` | video (MP4) of the start of the active power decoupling, from the steady state without decoupling into the steady state with it: DC-link voltage, output current of the inverter, buffer current and voltage in a 200 ms window that moves by whole grid periods (the waveforms stand still), with the DC-link voltage of the whole video below and a box on the window; light or dark: see *Video of the decoupling* |
 | `plotting_results_sim_results.m` | older post-processing script copied from another model: it loads `sim_results_50Hz_10kHz_2.mat`, which is not in this folder, and reads signals this model does not log (`mosfet_*`, `diode_bridge_rectifier_data_sim`, `grid_metering_sim`) |
 | `debug_models/single_phase_afe_ideal.slx`, `debug_models/dcdc_buffer.slx` | companion study models on the legacy names of the old flat init `init_model_legacy.m` (removed in 190d32f); `single_phase_afe_ideal` also reads names the legacy init never defined: `Vdc_nom`, `Vac_FS`, `Xbez`, `adc11_quantization`, `Ld_fht1`, ... |
 | `debug_models/test_thd.slx` | test of the online THD MATLAB Function; reads `glb_time.ts_afe` and a `grid_current` signal from the workspace |
@@ -111,16 +111,21 @@ power of the fundamental at the AFE terminals and the THD of the grid current.
 
 `decoupling_video.m` writes a video (MP4, H.264, 1920 × 1080 px, 60 frames/s, 10 s) of the start of
 the active power decoupling, from the steady state without decoupling into the steady state with it.
-Four panels, one trace each, with fixed y axes: DC-link voltage `u_dc`, output current of the inverter
-into the grid (after the LCL filter, `−i_a` as in `plotting_results`), buffer current `i_buf`, buffer
-voltage `u_buf`. In the default `'sweep'` mode the window of 200 ms is fixed (10 grid periods, time
-axis 0 to 200 ms) and a cursor writes the data of the current sweep over the previous one from left to
-right, as on an oscilloscope: the waveforms stand still while their amplitude changes. The sweeps are
-aligned to the start of the decoupling. In the `'scroll'` mode the window slides at constant speed over
-the run (time axis in s). The data with the decoupling on is shaded, and the number on the right of
-each panel title is computed over the last grid period before the time of the frame: peak-to-peak
-ripple of `u_dc`, THD of the current (harmonics 2 to 50), 100 Hz amplitude of `i_buf`, peak-to-peak
-swing of `u_buf`.
+On top, four panels with one trace each and fixed y axes, in a window of 200 ms: DC-link voltage
+`u_dc`, output current of the inverter into the grid (after the LCL filter, `−i_a` as in
+`plotting_results`), buffer current `i_buf`, buffer voltage `u_buf`. At the bottom, the DC-link voltage
+over the whole video (0.6 to 2.0 s) as a band from its lowest to its highest value in one grid period,
+with a box on the window shown on top; the right edge of the box is the time of the frame. In the
+default `'trigger'` mode the window moves by whole grid periods from the start of the decoupling, as on
+an oscilloscope triggered by the grid voltage: the waveforms stand still while their amplitude changes,
+and the time labels run (one grid line per grid period). The window moves on about six times per second
+of video, and the frames in between repeat the picture. In the `'sweep'` mode the window is fixed
+(10 grid periods, time axis 0 to 200 ms) and a cursor writes the data of the current sweep over the
+previous one; in the `'scroll'` mode the window slides at constant speed over the run. The data with
+the decoupling on is shaded, and the number on the right of each panel title is computed over the last
+grid period before the time of the frame: peak-to-peak ripple of `u_dc`, THD of the current (harmonics
+2 to 50), 100 Hz amplitude of `i_buf`, peak-to-peak swing of `u_buf`. The `'dark'` theme draws the same
+on a dark background.
 
 The run needs a steady state before the ripple loop starts. In `init_model.m` set
 `param.sim.simlength = 2` and `param.sim.t_apd_enable = 1`: the current source reaches its full power
@@ -131,23 +136,27 @@ init_model                                  % with simlength = 2 and t_apd_enabl
 sim(model);
 save sim_results_video
 decoupling_video('sim_results_video.mat')   % -> figures/sim_results_video/decoupling_video.mp4
-decoupling_video('sim_results_video.mat', 'mode', 'scroll', 'current', 'bridge', 'readouts', false)
+decoupling_video('sim_results_video.mat', 'theme', 'dark', ...
+    'out_file', 'figures/sim_results_video/decoupling_video_dark.mp4')
+decoupling_video('sim_results_video.mat', 'mode', 'scroll', 'current', 'bridge', 'overview', 0)
 ```
 
-Settings (name-value pairs; the defaults are at the top of the file): `mode` (`'sweep'` or
-`'scroll'`), `duration`, `window` (a whole number of grid periods in the sweep mode), `t_first` and
-`t_last` (time of the first and of the last frame, at the cursor or at the right edge of the window:
+Settings (name-value pairs; the defaults are at the top of the file): `mode` (`'trigger'`, `'sweep'`
+or `'scroll'`), `duration`, `window` (a whole number of grid periods in the sweep mode), `t_first` and
+`t_last` (time of the first and of the last frame, at the right edge of the window or at the cursor:
 by default one window before the start of the decoupling, and the end of the run), `frame_rate`,
-`width`, `height`, `current`
-(`'grid'`, or `'bridge'` for the AFE bridge current with its switching ripple), `t_enable` (read from
-`param` by default), `readouts`, `shade`, `line_width`, `font_size`, `color`, `quality`, `out_file`,
-`preview` (frames also saved as PNG, to check the layout), `visible`. The frames are drawn off screen
-with `print -RGBImage` at 100 dpi, so the size of the video does not depend on the screen; each trace
-is reduced once to the min and max of fixed time bins of about one pixel, so the switching ripple
-keeps its envelope and the traces do not flicker in the scroll mode.
+`width`, `height`, `current` (`'grid'`, or `'bridge'` for the AFE bridge current with its switching
+ripple), `t_enable` (read from `param` by default), `overview` (number of the panel shown at the
+bottom, 0 for none), `overview_range` (by default the time of the video), `readouts`, `shade`, `theme`
+(`'light'` or `'dark'`), `line_width`, `font_size`, `color`, `quality`, `out_file`, `preview` (frames
+also saved as PNG, to check the layout), `visible`. The frames are drawn off screen with
+`print -RGBImage` at 100 dpi, so the size of the video does not depend on the screen; each trace is
+reduced once to the min and max of fixed time bins of about one pixel, so the switching ripple keeps
+its envelope and the traces do not flicker in the scroll mode.
 
-Run of the video (R12, MATLAB R2026b: 2 s run in 14 min, then the 600 frames in about 3 min; 5 MB in
-the sweep mode, where most of the frame does not change, 70 MB in the scroll mode, where the size hardly
+Run of the video (R12, MATLAB R2026b: 2 s run in 14 min, then the video in under a minute in the
+trigger mode, where 61 of the 600 frames are drawn, and in about 3 min in the other modes; 6 MB in the
+trigger mode, light or dark, 5 MB in the sweep mode, 70 MB in the scroll mode, where the size hardly
 depends on `quality`): before the start (0.6 to
 1.0 s) `u_dc` has 314 V peak to peak at 100 Hz and the grid current 12.6 % THD (397 A rms). After the
 start the ripple of `u_dc` is 100 V peak to peak after 0.28 s and 40 V after 0.56 s; in the last
