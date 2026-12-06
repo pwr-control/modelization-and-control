@@ -1,10 +1,12 @@
-function ctrl = afe_ctrl_param(ts, omega_base)
+function ctrl = afe_ctrl_param(ts, omega_base, t_apd_enable)
 %AFE_CTRL_PARAM  Control data of single_phase_afe.slx (local replacement of ctrl_afe_setup and
 %   ctrl_single_phase_inverter_setup of the library for the fields the model reads).
 %
-%   ctrl = afe_ctrl_param(ts, omega_base)
-%     ts         : [s] control sample time (ts_afe)
-%     omega_base : [rad/s] nominal grid pulsation
+%   ctrl = afe_ctrl_param(ts, omega_base, t_apd_enable)
+%     ts           : [s] control sample time (ts_afe)
+%     omega_base   : [rad/s] nominal grid pulsation
+%     t_apd_enable : [s] the 100 Hz ripple loop is enabled at this time (optional, default 0.5 s;
+%                    init_model.m gives param.sim.t_apd_enable)
 %
 %   Fields read by single_phase_afe.slx (param.afe.ctrl.*):
 %     udc_pu_ref, t_udc_ref, tau_udc_ref, kp_udc, ki_udc, i_ref_lim
@@ -37,6 +39,9 @@ function ctrl = afe_ctrl_param(ts, omega_base)
 %   mapped with exp(p*ts). The gains are computed in closed form (two states), which gives the same result
 %   as acker on the transposed pair and does not need the Control System Toolbox.
 
+    if nargin < 3
+        t_apd_enable = 0.5;                     % [s]
+    end
     ctrl.ts = ts;
     ctrl.omega_base = omega_base;
 
@@ -75,7 +80,7 @@ function ctrl = afe_ctrl_param(ts, omega_base)
     ctrl.apd.kp = 1;                            % [pu/pu]
     ctrl.apd.ki = 18;                           % [1/s]
     ctrl.apd.lim = 1;                           % [pu] of the buffer current base
-    ctrl.apd.t_enable = 0.5;                    % [s] the loop is enabled at this time (Step block)
+    ctrl.apd.t_enable = t_apd_enable;           % [s] the loop is enabled at this time (Step block)
 
     % buffer (ripple port) loops: DC voltage PI -> DC current reference, current PI -> modulation index
     ctrl.buffer.kp_u = 2;                       % [pu/pu]
