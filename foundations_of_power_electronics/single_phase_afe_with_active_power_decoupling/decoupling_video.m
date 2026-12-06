@@ -1,14 +1,17 @@
 function varargout = decoupling_video(results_file, varargin)
-%DECOUPLING_VIDEO  Video of the start of the active power decoupling of single_phase_afe: a window of
-%   200 ms slides over the run, from the steady state without decoupling into the steady state with it,
-%   and shows the DC-link voltage, the output current of the single-phase inverter, the buffer current
-%   and the buffer voltage. The video is an MP4 file (H.264) written with VideoWriter.
+%DECOUPLING_VIDEO  Video of the start of the active power decoupling of single_phase_afe, from the steady
+%   state without decoupling into the steady state with it: DC-link voltage, output current of the
+%   single-phase inverter, buffer current and buffer voltage in a window of 200 ms. In the 'sweep' mode
+%   (default) the window is fixed, 10 grid periods long, and a cursor writes the new data over the old
+%   one from left to right, as on an oscilloscope: the waveforms stand still while their amplitude
+%   changes. In the 'scroll' mode the window slides over the run. The video is an MP4 file (H.264)
+%   written with VideoWriter.
 %
 %   decoupling_video                            results of the last simulation: the variables *_sim
 %                                               and param in the base workspace
 %   decoupling_video('sim_results_video.mat')   results saved with "save sim_results_video"
 %   decoupling_video(..., 'name', value)        change a setting, for example
-%       decoupling_video('sim_results_video.mat', 'duration', 15, 'current', 'bridge')
+%       decoupling_video('sim_results_video.mat', 'mode', 'scroll', 'current', 'bridge')
 %   file = decoupling_video(...)                also returns the name of the video file
 %
 %   The run needs a steady state without decoupling before the ripple loop starts. The run of the
@@ -19,12 +22,18 @@ function varargout = decoupling_video(results_file, varargin)
 %
 %   Settings (the defaults are in the first section of the code, change them there or pass them as
 %   name-value pairs):
+%     mode          'sweep': fixed window of whole grid periods, the data of the current sweep is
+%                   written over the previous sweep by a cursor (time axis: time in the sweep; the
+%                   sweeps start at t_enable + k*window, so the decoupling starts at the left edge);
+%                   'scroll': the window slides over the run (time axis: time of the run)
 %     duration      [s] length of the video
-%     window        [s] time span shown in one frame
-%     t_first       [s] right edge of the window in the first frame; [] = t_enable - window, so the
-%                   first frame shows one window of steady state before the decoupling starts
-%     t_last        [s] right edge of the window in the last frame; [] = end of the run
-%     frame_rate    [1/s] frames per second; the window moves at the constant speed
+%     window        [s] time span shown in one frame (sweep: a whole number of grid periods, otherwise
+%                   the waveforms drift)
+%     t_first       [s] time of the first frame (right edge of the window, or cursor); [] =
+%                   t_enable - window, so the video starts with one window of steady state before the
+%                   decoupling
+%     t_last        [s] time of the last frame; [] = end of the run
+%     frame_rate    [1/s] frames per second; the time moves at the constant speed
 %                   (t_last - t_first)/duration
 %     width, height [px] size of the frames
 %     current       'grid': output current of the inverter into the grid, after the LCL filter
@@ -32,10 +41,11 @@ function varargout = decoupling_video(results_file, varargin)
 %                   'bridge': current of the AFE bridge, before the filter capacitor, with the
 %                   switching ripple
 %     t_enable      [s] start of the decoupling; [] = param.afe.ctrl.apd.t_enable of the run
-%     readouts      true: a number of the last grid period of the window on the right of each panel
-%                   title (peak-to-peak ripple of u_dc, THD of the current up to the 50th harmonic,
-%                   100 Hz amplitude of the buffer current, peak-to-peak swing of the buffer voltage)
-%     shade         true: light background where the decoupling is on
+%     readouts      true: a number of the last grid period before the time of the frame on the right
+%                   of each panel title (peak-to-peak ripple of u_dc, THD of the current up to the 50th
+%                   harmonic, 100 Hz amplitude of the buffer current, peak-to-peak swing of the buffer
+%                   voltage)
+%     shade         true: light background where the data shown is with the decoupling on
 %     line_width    [pt] line width of the traces
 %     font_size     [pt] text of the panels (the title of the video is larger)
 %     color         RGB color of the traces
@@ -48,10 +58,11 @@ function varargout = decoupling_video(results_file, varargin)
 %   The frames are drawn with print -RGBImage at 100 dpi on a figure of width/100 x height/100
 %   inches, so the size of the video does not depend on the screen. Each trace is reduced once to the
 %   min and the max of fixed time bins of about one pixel (the envelope of the switching ripple
-%   stays); the bins do not move with the window, so the traces do not flicker while they scroll.
+%   stays); the bins do not move with the window, so the traces do not flicker in the scroll mode.
 %   The y axes are fixed for the whole video.
 
 %% Settings (defaults)
+vid.mode = 'sweep';
 vid.duration = 10;                          % [s]
 vid.window = 0.2;                           % [s]
 vid.t_first = [];                           % [s]
@@ -82,9 +93,13 @@ for k = 1:2:numel(varargin)
     end
     vid.(name) = varargin{k+1};
 end
+if ~any(strcmp(vid.mode, {'sweep', 'scroll'}))
+    error('decoupling_video: mode must be ''sweep'' or ''scroll''');
+end
 if ~any(strcmp(vid.current, {'grid', 'bridge'}))
     error('decoupling_video: current must be ''grid'' or ''bridge''');
 end
+sweep = strcmp(vid.mode, 'sweep');
 t_start = tic;
 
 %% Results
@@ -168,14 +183,20 @@ if t_first - vid.window < t(1) - dt/2 || t_last > t(end) + dt/2 || t_first >= t_
     error(['decoupling_video: the windows go from %.4f s to %.4f s, the run from %.4f s to %.4f s ' ...
         '(set t_first and t_last, or use a longer run)'], t_first - vid.window, t_last, t(1), t(end));
 end
+n_periods = vid.window*f_grid;              % grid periods in the window
+if sweep && abs(n_periods - round(n_periods)) > 1e-6
+    warning('decoupling_video: the window is %.3f grid periods: in the sweep mode the waveforms drift', ...
+        n_periods);
+end
+gap = 0.02*vid.window;                      % [s] sweep: blank ahead of the cursor
 n_frames = max(2, round(vid.duration*vid.frame_rate));
-t_right = linspace(t_first, t_last, n_frames);          % [s] right edge of the window in each frame
+t_right = linspace(t_first, t_last, n_frames);          % [s] time of each frame (right edge or cursor)
 slow_down = vid.duration/(t_last - t_first);            % [-] video time/run time
 n_period = round(1/f_grid/dt);                          % samples of one grid period
-do_readouts = vid.readouts && vid.window >= n_period*dt;
-fprintf(['decoupling_video: decoupling from %.4f s, windows of %.0f ms ending from %.4f s to %.4f s, ' ...
-    '%d frames at %g frames/s, %.2f times slower than real time\n'], t_enable, vid.window*1e3, t_first, ...
-    t_last, n_frames, vid.frame_rate, slow_down);
+do_readouts = vid.readouts && t_first - t(1) >= (n_period - 1)*dt;
+fprintf(['decoupling_video: %s mode, decoupling from %.4f s, window of %.0f ms, frames from %.4f s to %.4f s, ' ...
+    '%d frames at %g frames/s, %.2f times slower than real time\n'], vid.mode, t_enable, vid.window*1e3, ...
+    t_first, t_last, n_frames, vid.frame_rate, slow_down);
 
 %% Layout (normalized units of the figure)
 lay.left = 0.07;
@@ -195,7 +216,7 @@ n_bins = size(tb, 1)/2;
 
 %% Figure
 ink = [25 25 25]/255;                       % text
-ink2 = [102 102 102]/255;                   % secondary text, tick labels
+ink2 = [102 102 102]/255;                   % secondary text, tick labels, cursor
 grid_color = [231 231 231]/255;
 font = 'Helvetica';
 if any(strcmpi(listfonts, 'Segoe UI'))
@@ -210,12 +231,18 @@ if isprop(fig, 'Theme')
 end
 
 % overlay for the texts of the whole frame (normalized coordinates of the figure)
+if sweep
+    time_text = sprintf('sweep of %.0f ms (%d grid periods), %.1f times slower than real time', ...
+        vid.window*1e3, round(n_periods), slow_down);
+else
+    time_text = sprintf('window of %.0f ms, %.1f times slower than real time', vid.window*1e3, slow_down);
+end
 top_ax = axes(fig, 'Position', [0, 0, 1, 1], 'Visible', 'off', 'XLim', [0, 1], 'YLim', [0, 1], ...
     'HitTest', 'off');
 text(top_ax, lay.left, 1 - 0.038, 'Single-phase AFE with active power decoupling', ...
     'FontName', font, 'FontSize', vid.font_size + 9, 'FontWeight', 'bold', 'Color', ink, ...
     'VerticalAlignment', 'middle', 'Interpreter', 'none');
-text(top_ax, lay.left, 1 - 0.080, subtitle_text(prm, vid.window, slow_down), ...
+text(top_ax, lay.left, 1 - 0.080, subtitle_text(prm, time_text), ...
     'FontName', font, 'FontSize', vid.font_size, 'Color', ink2, 'VerticalAlignment', 'middle', ...
     'Interpreter', 'none');
 h_time = text(top_ax, 1 - lay.right, 1 - 0.038, '', 'FontName', font, 'FontSize', vid.font_size + 7, ...
@@ -226,6 +253,8 @@ h_state = text(top_ax, 1 - lay.right, 1 - 0.080, '', 'FontName', font, 'FontSize
 % panels
 ax = gobjects(n_panels, 1);
 h_trace = gobjects(n_panels, 1);
+h_shade = gobjects(n_panels, 1);
+h_cursor = gobjects(n_panels, 1);
 h_readout = gobjects(n_panels, 1);
 span = tb(:, 1) >= t_first - vid.window - t_bin & tb(:, 1) <= t_last + t_bin;
 for p = 1:n_panels
@@ -235,10 +264,19 @@ for p = 1:n_panels
     y_lim = [min(Yb(span, p)), max(Yb(span, p))];
     [y_lim, y_ticks] = nice_limits(y_lim);
     if vid.shade
-        patch(ax(p), [t_enable, t(end), t(end), t_enable], y_lim([1 1 2 2]), vid.color, ...
-            'FaceAlpha', 0.07, 'EdgeColor', 'none');
+        if sweep
+            x_shade = [0, 0, 0, 0];         % set in each frame
+        else
+            x_shade = [t_enable, t(end), t(end), t_enable];
+        end
+        h_shade(p) = patch(ax(p), x_shade, y_lim([1 1 2 2]), vid.color, 'FaceAlpha', 0.07, ...
+            'EdgeColor', 'none');
     end
-    xline(ax(p), t_enable, '-', 'Color', ink2, 'LineWidth', 1.0);
+    if sweep
+        h_cursor(p) = plot(ax(p), [0, 0], y_lim, '-', 'Color', ink2, 'LineWidth', 1.0);
+    else
+        xline(ax(p), t_enable, '-', 'Color', ink2, 'LineWidth', 1.0);
+    end
     h_trace(p) = plot(ax(p), NaN, NaN, '-', 'Color', vid.color, 'LineWidth', vid.line_width);
     hold(ax(p), 'off');
     set(ax(p), 'YLim', y_lim, 'YTick', y_ticks, 'YTickLabel', compose('%g', y_ticks), ...
@@ -252,9 +290,18 @@ for p = 1:n_panels
         'FontSize', vid.font_size, 'Color', ink2, 'HorizontalAlignment', 'right', ...
         'VerticalAlignment', 'bottom', 'Interpreter', 'none', 'Margin', 4);
 end
-xlabel(ax(end), 'time  t  (s)', 'FontName', font, 'FontSize', vid.font_size, 'Color', ink2);
-x_step = nice_step(vid.window/4);
-x_format = sprintf('%%.%df', decimals(x_step));
+if sweep
+    % fixed time axis: time in the sweep, one tick per grid period
+    x_ticks = (0:round(n_periods))/f_grid;
+    x_ticks = x_ticks(x_ticks <= vid.window*(1 + 1e-9));
+    set(ax, 'XLim', [0, vid.window], 'XTick', x_ticks);
+    set(ax(end), 'XTickLabel', compose('%g', round(x_ticks*1e3, 6)));
+    xlabel(ax(end), 'time in the sweep  (ms)', 'FontName', font, 'FontSize', vid.font_size, 'Color', ink2);
+else
+    xlabel(ax(end), 'time  t  (s)', 'FontName', font, 'FontSize', vid.font_size, 'Color', ink2);
+    x_step = nice_step(vid.window/4);
+    x_format = sprintf('%%.%df', decimals(x_step));
+end
 
 %% Frames
 out_dir = fileparts(vid.out_file);
@@ -268,17 +315,35 @@ open(writer);
 try
     for f = 1:n_frames
         x2 = t_right(f);
-        x1 = x2 - vid.window;
-        % points of the bins in the window (and one bin more on each side)
-        j1 = max(1, floor((x1 - t(1))/t_bin));
-        j2 = min(n_bins, ceil((x2 - t(1))/t_bin) + 1);
-        k = 2*j1 - 1:2*j2;
-        x_ticks = (ceil(x1/x_step - 1e-9):floor(x2/x_step + 1e-9))*x_step;
-        for p = 1:n_panels
-            set(h_trace(p), 'XData', tb(k, p), 'YData', Yb(k, p));
+        if sweep
+            % sweep that holds the cursor (a frame on the end of a sweep shows that sweep complete)
+            k_s = ceil((x2 - t_enable)/vid.window - 1e-9) - 1;
+            s = t_enable + k_s*vid.window;                      % [s] start of the sweep
+            x_c = x2 - s;                                       % [s] cursor, 0 to window
+            x_s = (k_s >= 0)*x_c + (k_s >= 1)*(vid.window - x_c);   % [s] shaded part: 0, to the cursor, all
+            for p = 1:n_panels
+                k_new = bin_points(tb(:, p), s, x2, t(1), t_bin, n_bins);
+                k_old = bin_points(tb(:, p), x2 - vid.window + gap, s, t(1), t_bin, n_bins);
+                set(h_trace(p), 'XData', [tb(k_new, p) - s; NaN; tb(k_old, p) - s + vid.window], ...
+                    'YData', [Yb(k_new, p); NaN; Yb(k_old, p)]);
+                set(h_cursor(p), 'XData', [x_c, x_c]);
+                if vid.shade
+                    set(h_shade(p), 'XData', [0, x_s, x_s, 0]);
+                end
+            end
+        else
+            x1 = x2 - vid.window;
+            % points of the bins in the window (and one bin more on each side)
+            j1 = max(1, floor((x1 - t(1))/t_bin));
+            j2 = min(n_bins, ceil((x2 - t(1))/t_bin) + 1);
+            k = 2*j1 - 1:2*j2;
+            x_ticks = (ceil(x1/x_step - 1e-9):floor(x2/x_step + 1e-9))*x_step;
+            for p = 1:n_panels
+                set(h_trace(p), 'XData', tb(k, p), 'YData', Yb(k, p));
+            end
+            set(ax, 'XLim', [x1, x2], 'XTick', x_ticks);
+            set(ax(end), 'XTickLabel', compose(x_format, x_ticks));
         end
-        set(ax, 'XLim', [x1, x2], 'XTick', x_ticks);
-        set(ax(end), 'XTickLabel', compose(x_format, x_ticks));
         h_time.String = sprintf('t = %.3f s', x2);
         if x2 >= t_enable
             set(h_state, 'String', sprintf('decoupling on from %.3f s (shaded)', t_enable), 'Color', ink);
@@ -300,8 +365,7 @@ try
             imwrite(frame, fullfile(out_dir, sprintf('decoupling_video_frame_%04d.png', f)));
         end
         if mod(f, round(n_frames/10)) == 0 || f == 1
-            fprintf('decoupling_video: frame %d of %d (window ending at %.4f s), %.1f s\n', f, n_frames, x2, ...
-                toc(t_start));
+            fprintf('decoupling_video: frame %d of %d (t = %.4f s), %.1f s\n', f, n_frames, x2, toc(t_start));
         end
     end
 catch ME
@@ -358,6 +422,15 @@ for c = 1:m
 end
 end
 
+function k = bin_points(tb_p, a, b, t1, t_bin, n_bins)
+%BIN_POINTS  Indices of the points of the envelope tb_p (two per bin, bins of t_bin from t1) with a time
+%   from a to b (a column, empty when a > b).
+j1 = max(1, floor((a - t1)/t_bin));
+j2 = min(n_bins, ceil((b - t1)/t_bin) + 1);
+k = (2*j1 - 1:2*j2).';
+k = k(tb_p(k) >= a & tb_p(k) <= b);
+end
+
 function [y_lim, ticks] = nice_limits(y_lim)
 %NICE_LIMITS  Limits with 5 % of margin on each side and a few round ticks inside them.
 span = diff(y_lim);
@@ -396,12 +469,12 @@ r.thd = 100*sqrt(sum(a_i(2:end).^2))/a_i(1);
 r.a100 = 2*abs(X(3, 2));                    % [A] 100 Hz amplitude of the buffer current
 end
 
-function s = subtitle_text(prm, window, slow_down)
+function s = subtitle_text(prm, time_text)
 %SUBTITLE_TEXT  Second line of the frame: operating point of the run and time scale of the video.
-s = sprintf('window of %.0f ms, %.1f times slower than real time', window*1e3, slow_down);
+s = time_text;
 try
     s = sprintf('%.0f V, %.0f Hz grid; %.0f kW source on the DC link; buffer %.0f V; %s', ...
-        prm.grid.application_voltage, prm.grid.f_nom, prm.load.pwr/1e3, prm.afe.buffer.udc_ref, s);
+        prm.grid.application_voltage, prm.grid.f_nom, prm.load.pwr/1e3, prm.afe.buffer.udc_ref, time_text);
 catch
     % results without param (or with other names): only the time scale
 end
