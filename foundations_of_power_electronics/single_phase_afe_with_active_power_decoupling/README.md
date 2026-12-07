@@ -13,7 +13,7 @@ method is described in the note *Active power decoupling of a single-phase AFE w
 | `private/` | the parameter functions of this model (table below) |
 | `single_phase_afe.slx` | the model: three-phase grid emulator behind a transformer impedance, LCL filter, two full bridges with IGBT loss and thermal models, DC link, current-source load, the whole control |
 | `plotting_results.m` | figures of a run in gray levels, saved as PDF or EPS (vector graphics) with a settable line width: see *Plotting the results* |
-| `decoupling_video.m` | video (MP4) of the start of the active power decoupling, from the steady state without decoupling into the steady state with it: DC-link voltage, output current of the inverter, buffer current and voltage in a 100 ms window that moves by whole grid periods (the waveforms stand still), with the DC-link voltage of the whole video below and a box on the window, and readouts such as P, Q and THDi of the grid current; light or dark: see *Video of the decoupling* |
+| `decoupling_video.m` | video (MP4) of the start of the active power decoupling, from the steady state without decoupling into the steady state with it: DC-link voltage, output current of the inverter, buffer current and voltage in a 60 ms window that moves by whole grid periods (the waveforms stand still, each new picture fades in over the last one), with the DC-link voltage of the whole video below and a box on the window, and readouts such as P, Q and THDi of the grid current; dark or light: see *Video of the decoupling* |
 | `plotting_results_sim_results.m` | older post-processing script copied from another model: it loads `sim_results_50Hz_10kHz_2.mat`, which is not in this folder, and reads signals this model does not log (`mosfet_*`, `diode_bridge_rectifier_data_sim`, `grid_metering_sim`) |
 | `debug_models/single_phase_afe_ideal.slx`, `debug_models/dcdc_buffer.slx` | companion study models on the legacy names of the old flat init `init_model_legacy.m` (removed in 190d32f); `single_phase_afe_ideal` also reads names the legacy init never defined: `Vdc_nom`, `Vac_FS`, `Xbez`, `adc11_quantization`, `Ld_fht1`, ... |
 | `debug_models/test_thd.slx` | test of the online THD MATLAB Function; reads `glb_time.ts_afe` and a `grid_current` signal from the workspace |
@@ -112,9 +112,9 @@ power of the fundamental at the AFE terminals and the THD of the grid current.
 
 ## Video of the decoupling
 
-`decoupling_video.m` writes a video (MP4, H.264, 1920 × 1080 px, 60 frames/s, 24 s) of the start of
+`decoupling_video.m` writes a video (MP4, H.264, 1920 × 1080 px, 60 frames/s, 12 s) of the start of
 the active power decoupling, from the steady state without decoupling into the steady state with it.
-On top, four panels with one trace each and fixed y axes, in a window of 100 ms (5 grid periods):
+On top, four panels with one trace each and fixed y axes, in a window of 60 ms (3 grid periods):
 DC-link voltage `u_dc`, output current of the inverter into the grid (after the LCL filter, `−i_a` as in
 `plotting_results`), buffer current `i_buf`, buffer voltage `u_buf`. At the bottom, the DC-link voltage
 over the video, or over `overview_range` (0.5 to 2.5 s in the example below: the whole steady state
@@ -122,19 +122,21 @@ before the start), as a band from its lowest to its highest value in one grid pe
 window shown on top; the right edge of the box is the time of the frame. In the
 default `'trigger'` mode the window moves by whole grid periods from the start of the decoupling, as on
 an oscilloscope triggered by the grid voltage: the waveforms stand still while their amplitude changes,
-and the time labels run (one grid line per grid period). The 1.2 s of the run shown play 20 times slower
-than real time (24 s: about 6 s for each of the four panels): the window moves on 2.5 times per second
-of video, and the frames in between repeat the picture. In the `'sweep'` mode the window is fixed
-(time axis 0 to 100 ms) and a cursor writes the data of the current sweep over the
+and the time labels run (one grid line per grid period). The 1.2 s of the run shown play 10 times slower
+than real time: the window moves on 5 times per second of video, and each new picture fades in over
+the last one in 0.15 s (`crossfade`; inside the panels only, the texts and the time labels change at
+once), so the amplitudes change smoothly; the frames in between repeat the picture. In the `'sweep'`
+mode the window is fixed (time axis 0 to 60 ms) and a cursor writes the data of the current sweep over the
 previous one; in the `'scroll'` mode the window slides at constant speed over the run. The data with
 the decoupling on is shaded, and the numbers on the right of each panel title are computed over the
 last grid period before the time of the frame: peak-to-peak ripple of `u_dc`; P and Q, active and
 reactive power of the fundamental at the AFE terminals delivered to the grid (from `u_ab` and the grid
 current, as in `plotting_results`), and THDi, the THD of the grid current (harmonics 2 to 50); 100 Hz
-amplitude of `i_buf`; peak-to-peak swing of `u_buf`. The `'dark'` theme draws the same on a dark
-background. Two settings, off by default, draw more behind the trace: `afterglow` (trigger mode: the
-windows of the last grid periods, fading, as on an oscilloscope with persistence) and `reference`
-(trigger and sweep modes: the last window before the decoupling, in gray, once the decoupling is on).
+amplitude of `i_buf`; peak-to-peak swing of `u_buf`. The default `'dark'` theme draws on a dark
+background, as on a scope screen, the `'light'` theme on white. Two settings draw more behind the
+trace: `afterglow` (trigger mode: the windows of the last grid periods, fading, as on an oscilloscope
+with persistence; one window by default) and `reference` (trigger and sweep modes: the last window
+before the decoupling, in gray, once the decoupling is on; on by default).
 
 The run needs a steady state before the ripple loop starts, and the defaults of `init_model.m`
 (`param.sim.simlength = 2.5` and `param.sim.t_apd_enable = 1.5`) give it: the current source reaches
@@ -148,10 +150,11 @@ sim(model);
 save sim_results_video
 ov = {'overview_range', [0.5 2.5]};         % overview from the end of the start-up
 decoupling_video('sim_results_video.mat', ov{:})   % -> figures/sim_results_video/decoupling_video.mp4
-decoupling_video('sim_results_video.mat', ov{:}, 'theme', 'dark', ...
-    'out_file', 'figures/sim_results_video/decoupling_video_dark.mp4')
-decoupling_video('sim_results_video.mat', ov{:}, 'afterglow', 4, 'reference', true, ...
-    'out_file', 'figures/sim_results_video/decoupling_video_glow.mp4')
+decoupling_video('sim_results_video.mat', ov{:}, 'theme', 'light', ...
+    'out_file', 'figures/sim_results_video/decoupling_video_light.mp4')
+plain = {'afterglow', 0, 'reference', false, 'crossfade', 0};   % only the trace, the pictures jump
+decoupling_video('sim_results_video.mat', ov{:}, plain{:}, ...
+    'out_file', 'figures/sim_results_video/decoupling_video_plain.mp4')
 decoupling_video('sim_results_video.mat', 'mode', 'scroll', 'current', 'bridge', 'overview', 0)
 ```
 
@@ -163,7 +166,8 @@ run), `frame_rate`,
 `width`, `height`, `current` (`'grid'`, or `'bridge'` for the AFE bridge current with its switching
 ripple), `t_enable` (read from `param` by default), `overview` (number of the panel shown at the
 bottom, 0 for none), `overview_range` (by default the time of the video), `readouts`, `shade`,
-`afterglow` (number of earlier windows, 0 for none), `reference`, `theme` (`'light'` or `'dark'`),
+`afterglow` (number of earlier windows, 0 for none), `reference`, `crossfade` (time over which a new
+picture fades in, trigger mode, 0 for none), `theme` (`'dark'` or `'light'`),
 `line_width`, `font_size`, `color`, `quality`, `out_file`, `preview` (frames
 also saved as PNG, to check the layout), `visible`. The frames are drawn off screen with
 `print -RGBImage` at 100 dpi, so the size of the video does not depend on the screen; each trace is
@@ -171,8 +175,9 @@ reduced once to the min and max of fixed time bins of about one pixel, so the sw
 its envelope and the traces do not flicker in the scroll mode.
 
 Run of the video (R12, MATLAB R2026b): the 2.5 s run takes 26 min, then the video about 1 min in the
-trigger mode, where only 61 of the 1440 frames are drawn (7.2 MB light, 6.5 MB dark). The sweep and scroll
-modes draw every frame: about 3 min for a 10 s video (with a 200 ms window and no overview: 5 MB in the
+trigger mode, where only 61 of the 720 frames are drawn (7.3 MB; 4.4 MB without the cross-fade, as a
+repeated frame costs almost nothing and the frames of a fade all differ). The sweep and scroll modes
+draw every frame: about 3 min for a 10 s video (light theme, a 200 ms window and no overview: 5 MB in the
 sweep mode, 70 MB in the scroll mode, whose size hardly depends on `quality`). Before the start (1.1 to
 1.5 s) `u_dc` has 315 V peak to peak at 100 Hz and the grid current 12.6 % THD (397 A rms), and the two
 halves of the buffer are within 0.1 V of each other from 1.3 s on (at 1 s, the start of a 2 s run, they

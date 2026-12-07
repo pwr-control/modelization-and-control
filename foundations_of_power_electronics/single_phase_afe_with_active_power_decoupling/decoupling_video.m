@@ -1,10 +1,11 @@
 function varargout = decoupling_video(results_file, varargin)
 %DECOUPLING_VIDEO  Video of the start of the active power decoupling of single_phase_afe, from the steady
 %   state without decoupling into the steady state with it. On top: DC-link voltage, output current of
-%   the single-phase inverter, buffer current and buffer voltage in a window of 100 ms. At the bottom:
+%   the single-phase inverter, buffer current and buffer voltage in a window of 60 ms. At the bottom:
 %   the DC-link voltage over the whole video, with a box that marks the window shown on top. In the
 %   'trigger' mode (default) the window moves by whole grid periods, as on an oscilloscope triggered by
-%   the grid voltage: the waveforms stand still while their amplitude changes and the time labels run.
+%   the grid voltage: the waveforms stand still while their amplitude changes and the time labels run;
+%   each new picture fades in over the last one in the panels, so the waveforms change smoothly.
 %   In the 'sweep' mode the window is fixed and a cursor writes the new data over the old one; in the
 %   'scroll' mode the window slides over the run. The video is an MP4 file (H.264) written with
 %   VideoWriter.
@@ -13,7 +14,7 @@ function varargout = decoupling_video(results_file, varargin)
 %                                               and param in the base workspace
 %   decoupling_video('sim_results_video.mat')   results saved with "save sim_results_video"
 %   decoupling_video(..., 'name', value)        change a setting, for example
-%       decoupling_video('sim_results_video.mat', 'theme', 'dark', 'current', 'bridge')
+%       decoupling_video('sim_results_video.mat', 'theme', 'light', 'current', 'bridge')
 %   file = decoupling_video(...)                also returns the name of the video file
 %
 %   The run needs a steady state without decoupling before the ripple loop starts. The defaults of
@@ -60,6 +61,8 @@ function varargout = decoupling_video(results_file, varargin)
 %                   trace, fading, as on an oscilloscope with persistence; 0 = none
 %     reference     true: once the decoupling is on, the last window before it in gray behind the trace,
 %                   in the same phase (trigger and sweep modes)
+%     crossfade     [s] trigger mode: time over which each new picture fades in over the last one in the
+%                   panels (the texts and the time labels change at once); 0 = the picture jumps
 %     theme         'light' or 'dark' (dark background, as on a scope screen)
 %     line_width    [pt] line width of the traces on top
 %     font_size     [pt] text of the panels (the title of the video is larger)
@@ -75,12 +78,13 @@ function varargout = decoupling_video(results_file, varargin)
 %   min and the max of fixed time bins of about one pixel (the envelope of the switching ripple
 %   stays); the bins do not move with the window, so the traces do not flicker in the scroll mode.
 %   The y axes are fixed for the whole video. In the trigger mode a frame is drawn only when the
-%   window moves on; the frames in between repeat it.
+%   window moves on; the frames in between repeat it, the first ones blended with the last picture
+%   inside the axes (crossfade).
 
 %% Settings (defaults)
 vid.mode = 'trigger';
-vid.duration = 12;                          % [s] 1.2 s of the run: 20 times slower, 2.5 steps per second
-vid.window = 0.06;                           % [s] 5 grid periods
+vid.duration = 12;                          % [s] 1.2 s of the run: 10 times slower, 5 steps per second
+vid.window = 0.06;                          % [s] 3 grid periods
 vid.t_first = [];                           % [s]
 vid.t_last = [];                            % [s]
 vid.frame_rate = 60;                        % [1/s]
@@ -93,7 +97,8 @@ vid.overview_range = [];                    % [s]
 vid.readouts = true;
 vid.shade = true;
 vid.afterglow = 1;                          % earlier windows behind the trace (trigger mode)
-vid.reference = true;                      % last window before the decoupling, in gray
+vid.reference = true;                       % last window before the decoupling, in gray
+vid.crossfade = 0.15;                       % [s] new pictures fade in (trigger mode)
 vid.theme = 'dark';
 vid.line_width = 2.0;                       % [pt]
 vid.font_size = 16;                         % [pt]
@@ -101,7 +106,7 @@ vid.color = [];                             % blue of the theme
 vid.quality = 95;
 vid.out_file = '';
 vid.preview = [];
-vid.visible = 'on';
+vid.visible = 'off';                        % 'on': watch the frames being drawn
 
 % name-value pairs replace the defaults
 if mod(numel(varargin), 2) ~= 0
@@ -125,18 +130,30 @@ if ~any(strcmp(vid.theme, {'light', 'dark'}))
 end
 trigger = strcmp(vid.mode, 'trigger');
 sweep = strcmp(vid.mode, 'sweep');
+passed = varargin(1:2:end);                 % settings given in the call: a warning only for those
 if ~isscalar(vid.afterglow) || vid.afterglow < 0 || vid.afterglow ~= round(vid.afterglow)
     error('decoupling_video: afterglow must be a whole number of windows, 0 or more');
 end
 if vid.afterglow > 0 && ~trigger
-    warning('decoupling_video: afterglow is drawn only in the trigger mode');
+    if any(strcmp(passed, 'afterglow'))
+        warning('decoupling_video: afterglow is drawn only in the trigger mode');
+    end
     vid.afterglow = 0;
 end
 vid.reference = logical(vid.reference);
 if vid.reference && ~(trigger || sweep)
-    warning('decoupling_video: reference is drawn only in the trigger and sweep modes');
+    if any(strcmp(passed, 'reference'))
+        warning('decoupling_video: reference is drawn only in the trigger and sweep modes');
+    end
     vid.reference = false;
 end
+if ~isscalar(vid.crossfade) || vid.crossfade < 0
+    error('decoupling_video: crossfade must be a time of 0 s or more');
+end
+if vid.crossfade > 0 && ~trigger && any(strcmp(passed, 'crossfade'))
+    warning('decoupling_video: crossfade is used only in the trigger mode');
+end
+n_fade = trigger*round(vid.crossfade*vid.frame_rate);   % frames of each cross-fade
 t_start = tic;
 
 %% Results
@@ -356,13 +373,23 @@ y_sub = 1 - 0.70*lay.top;
 text(top_ax, lay.left, y_title, 'Single-phase AFE with active power decoupling', ...
     'FontName', font, 'FontSize', vid.font_size + 9, 'FontWeight', 'bold', 'Color', ink, ...
     'VerticalAlignment', 'middle', 'Interpreter', 'none');
-text(top_ax, lay.left, y_sub, subtitle_text(prm, time_text), ...
+h_sub = text(top_ax, lay.left, y_sub, subtitle_text(prm, time_text), ...
     'FontName', font, 'FontSize', vid.font_size, 'Color', ink2, 'VerticalAlignment', 'middle', ...
     'Interpreter', 'none');
 h_time = text(top_ax, 1 - lay.right, y_title, '', 'FontName', font, 'FontSize', vid.font_size + 7, ...
     'Color', ink, 'HorizontalAlignment', 'right', 'VerticalAlignment', 'middle', 'Interpreter', 'none');
-h_state = text(top_ax, 1 - lay.right, y_sub, '', 'FontName', font, 'FontSize', vid.font_size, ...
-    'Color', ink2, 'HorizontalAlignment', 'right', 'VerticalAlignment', 'middle', 'Interpreter', 'none');
+h_state = text(top_ax, 1 - lay.right, y_sub, sprintf('decoupling on from %.3f s (shaded)', t_enable), ...
+    'FontName', font, 'FontSize', vid.font_size, 'Color', ink2, 'HorizontalAlignment', 'right', ...
+    'VerticalAlignment', 'middle', 'Interpreter', 'none');
+% the subtitle must end before the longer state text on its right: a smaller font if they overlap. Extent
+% is measured on the screen (ScreenPixelsPerInch), the frame is printed at 100 dpi: in the frame a text
+% is k_print times as wide (1.04 at 96 pixels per inch)
+k_print = 100/get(groot, 'ScreenPixelsPerInch');
+w_state = k_print*h_state.Extent(3);        % normalized to the figure
+while lay.left + k_print*h_sub.Extent(3) > 1 - lay.right - w_state - 0.01 && h_sub.FontSize > 0.6*vid.font_size
+    h_sub.FontSize = h_sub.FontSize - 0.5;
+end
+h_state.String = '';
 
 % axes style shared by the panels and the overview
 ax_style = {'Color', bg, 'Box', 'off', 'Layer', 'bottom', 'FontName', font, ...
@@ -421,8 +448,9 @@ for p = 1:n_panels
     h_title = text(ax(p), 0, 1, titles{p}, title_style{:});
     if vid.reference && p == 1
         % key of the gray trace, after the title of the first panel (shown while the reference is)
-        ext = get(h_title, 'Extent');
-        h_ref_note = text(ax(p), ext(1) + ext(3) + 0.015, 1, 'gray: the last window before the decoupling', ...
+        ext = get(h_title, 'Extent');       % on the screen: k_print times as wide in the frame
+        h_ref_note = text(ax(p), ext(1) + k_print*ext(3) + 0.015, 1, ...
+            'gray: the last window before the decoupling', ...
             note_style{:}, 'HorizontalAlignment', 'left', 'Visible', 'off');
     end
     h_readout(p) = text(ax(p), 1, 1, '', note_style{:}, 'Interpreter', 'tex');   % values in ink
@@ -493,6 +521,22 @@ if p_ov > 0
         note_style{:});
 end
 
+% cross-fade (trigger mode): rectangles of the frame, in pixels, where a new picture fades in over the
+% last one: the plot areas of the panels and of the overview (the texts outside them change at once)
+fade_rect = zeros(0, 4);                    % [first row, last row, first column, last column]
+if n_fade > 0
+    fade_ax = ax(:);
+    if p_ov > 0
+        fade_ax(end + 1) = ax_ov;
+    end
+    for q = 1:numel(fade_ax)
+        pos = fade_ax(q).Position;          % [left, bottom, width, height] normalized to the figure
+        fade_rect(end + 1, :) = [max(1, floor((1 - pos(2) - pos(4))*vid.height) + 1), ...
+            min(vid.height, ceil((1 - pos(2))*vid.height)), max(1, floor(pos(1)*vid.width) + 1), ...
+            min(vid.width, ceil((pos(1) + pos(3))*vid.width))]; %#ok<AGROW>
+    end
+end
+
 %% Frames
 out_dir = fileparts(vid.out_file);
 if ~isempty(out_dir) && ~isfolder(out_dir)
@@ -505,7 +549,10 @@ open(writer);
 n_drawn = 0;
 on_off = {'off', 'on'};                     % Visible of the key of the reference
 try
-    frame = [];
+    frame = [];                             % the last picture drawn
+    shown = [];                             % the last frame written (during a cross-fade, a blend)
+    prev_shown = [];                        % the frame written before the last picture came
+    k_fade = n_fade;                        % frames of the cross-fade written since the last picture
     for f = 1:n_frames
         x2 = x_right(f);
         x1 = x2 - vid.window;
@@ -605,10 +652,24 @@ try
             frame = print(fig, '-RGBImage', '-r100');
             frame = fit_frame(frame, vid.height, vid.width, bg);
             n_drawn = n_drawn + 1;
+            prev_shown = shown;             % the frame on the screen when the new picture comes
+            k_fade = 0;
         end
-        writeVideo(writer, frame);
+        shown = frame;
+        if k_fade < n_fade && ~isempty(prev_shown)
+            % cross-fade: inside the axes the new picture comes in over the last frame, eased in and out
+            k_fade = k_fade + 1;
+            w_new = 0.5 - 0.5*cos(pi*k_fade/(n_fade + 1));
+            for q = 1:size(fade_rect, 1)
+                rows = fade_rect(q, 1):fade_rect(q, 2);
+                cols = fade_rect(q, 3):fade_rect(q, 4);
+                shown(rows, cols, :) = uint8((1 - w_new)*double(prev_shown(rows, cols, :)) + ...
+                    w_new*double(frame(rows, cols, :)));
+            end
+        end
+        writeVideo(writer, shown);
         if any(f == vid.preview)
-            imwrite(frame, fullfile(out_dir, sprintf('decoupling_video_frame_%04d.png', f)));
+            imwrite(shown, fullfile(out_dir, sprintf('decoupling_video_frame_%04d.png', f)));
         end
         if mod(f, round(n_frames/10)) == 0 || f == 1
             fprintf('decoupling_video: frame %d of %d (t = %.4f s), %.1f s', f, n_frames, x2, toc(t_start));
