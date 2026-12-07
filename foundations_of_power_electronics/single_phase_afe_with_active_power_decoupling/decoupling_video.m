@@ -79,8 +79,8 @@ function varargout = decoupling_video(results_file, varargin)
 
 %% Settings (defaults)
 vid.mode = 'trigger';
-vid.duration = 24;                          % [s] 1.2 s of the run: 20 times slower, 2.5 steps per second
-vid.window = 0.1;                           % [s] 5 grid periods
+vid.duration = 12;                          % [s] 1.2 s of the run: 20 times slower, 2.5 steps per second
+vid.window = 0.06;                           % [s] 5 grid periods
 vid.t_first = [];                           % [s]
 vid.t_last = [];                            % [s]
 vid.frame_rate = 60;                        % [1/s]
@@ -92,16 +92,16 @@ vid.overview = 1;                           % DC-link voltage
 vid.overview_range = [];                    % [s]
 vid.readouts = true;
 vid.shade = true;
-vid.afterglow = 0;                          % earlier windows behind the trace (trigger mode)
-vid.reference = false;                      % last window before the decoupling, in gray
-vid.theme = 'light';
-vid.line_width = 1.5;                       % [pt]
-vid.font_size = 15;                         % [pt]
+vid.afterglow = 1;                          % earlier windows behind the trace (trigger mode)
+vid.reference = true;                      % last window before the decoupling, in gray
+vid.theme = 'dark';
+vid.line_width = 2.0;                       % [pt]
+vid.font_size = 16;                         % [pt]
 vid.color = [];                             % blue of the theme
 vid.quality = 95;
 vid.out_file = '';
 vid.preview = [];
-vid.visible = 'off';
+vid.visible = 'on';
 
 % name-value pairs replace the defaults
 if mod(numel(varargin), 2) ~= 0
