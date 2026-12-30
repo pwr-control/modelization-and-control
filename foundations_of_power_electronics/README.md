@@ -99,6 +99,16 @@ Recurring building blocks across the projects:
   Sensorless by default (`use_im_encoder = 0`): the control starts on the encoder and switches to the EKF
   at `time_use_im_ekf`; with `use_im_encoder = 1` the EKF only observes.
 
+### `inv_im_sensorless`
+- Diode rectifier + inverter + standard induction motor (22 kW, 4 poles) + fan, without speed sensor from the
+  start, fPWM = 4 kHz. The control starts from the nameplate of the motor and can measure the rest by itself;
+  six catalogue motors of three makes are in the parameters.
+- Whole control in C (`ccode/`, one C Caller): speed of the rotor before the start, braking, start with an imposed
+  current, flux observer based on `bemf_obsv` of the library, supervision, modulation. The same files are meant
+  for the microcontroller.
+- `check/check_drive.py` runs the same C code without MATLAB against a motor with saturation, skin effect in the
+  bars and temperature, with values drawn at random.
+
 ### `im_analysis_and_design`
 - Induction machine modelling and indirect field-oriented control (ABB M3BP 355MLB 6, 261 kW, 460 V,
   60 Hz, encoder): speed PI, rotor-flux PI, x/y current PI, current-model rotor-flux observer;

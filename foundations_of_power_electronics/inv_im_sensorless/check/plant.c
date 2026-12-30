@@ -37,11 +37,12 @@ typedef struct {
 	double psi0;						/* rotor flux at the start [Vs] */
 	double t_end, n_ref, t_ref2, n_ref2;
 	double t_off, t_on;					/* the command of the start is missing between the two times [s] */
+	double t_warm, warm;				/* the motor has become warm at t_warm [s]: resistances multiplied by warm */
 	int identify, sub, seed, n_out;
 	int use_par;						/* 1: par is given to the control */
 } run_t;
 
-#define COLS 18
+#define COLS 21
 
 static double gauss(unsigned *s)
 {
@@ -134,10 +135,12 @@ static state_t add(const state_t *x, const state_t *d, double h)
 
 /* out: rows of COLS values every n_out samples; par: the values of IM_PAR, given to the control with use_par, always
  * overwritten with those at the end. Returns the number of rows, negative after a fault */
-int simulate(const motor_t *m, const load_t *f, const supply_t *v, const double *plate, const double *inv, const run_t *r,
+int simulate(const motor_t *cold, const load_t *f, const supply_t *v, const double *plate, const double *inv, const run_t *r,
 		double *par, int n_rows, double *out, double *info)
 {
 	static _Thread_local IM_DRIVE d;
+	motor_t motor = *cold;
+	const motor_t *m = &motor;
 	const IM_NAMEPLATE np = {(float)plate[0], (float)plate[1], (float)plate[2], (float)plate[3], (float)plate[4], (float)plate[5]};
 	const IM_INVERTER iv = {(float)inv[0], (float)inv[1], (float)inv[2], (float)inv[3], (float)inv[4], (float)inv[5], (float)inv[6]};
 	const double ts = inv[0], h = ts/r->sub;
@@ -163,6 +166,11 @@ int simulate(const motor_t *m, const load_t *f, const supply_t *v, const double 
 		double ia, ib;
 		int s;
 
+		if (t >= r->t_warm) {
+			motor.rs = cold->rs*r->warm;
+			motor.r1 = cold->r1*r->warm;
+			motor.r2 = cold->r2*r->warm;
+		}
 		currents(m, &x, on, &is, &i1, &i2);
 		ia = creal(is);
 		ib = -0.5*creal(is) + 0.5*sqrt(3.0)*cimag(is);
@@ -205,6 +213,9 @@ int simulate(const motor_t *m, const load_t *f, const supply_t *v, const double 
 			o[15] = ia;
 			o[16] = d.u2.x;
 			o[17] = d.u2.y;
+			o[18] = d.i.x;
+			o[19] = d.i.y;
+			o[20] = carg(pr);
 		}
 
 		/* the machine up to the next sample, with the duty cycles of the last call but one */

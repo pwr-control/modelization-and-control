@@ -13,7 +13,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 CODE = HERE.parent/'ccode'
 LIBRARY = pathlib.Path(os.environ.get('PWR_LIBRARY', HERE.parents[2].parent/'library'))
 CCALLER = LIBRARY/'library/user_defined_functions/ccaller'
-COLS = ('t n n_hat psi psi_hat dang te tl i id iq u state n_ref udc ia ux uy').split()
+# speed, flux [pu], angle error [deg], torques [Nm], currents [A] and [pu], ux, uy, ix, iy: voltage and current that the control
+# knows at the sample [pu], th: angle of the rotor flux [rad]
+COLS = 't n n_hat psi psi_hat dang te tl i id iq u state n_ref udc ia ux uy ix iy th'.split()
 STATES = 'OFF LISTEN IDENT FLUX BRAKE IMPOSED CLOSED PAUSE FAULT'.split()
 OFF, LISTEN, IDENT, FLUX, BRAKE, IMPOSED, CLOSED, PAUSE, FAULT = range(9)
 PAR = 'rs lsigma rr lm lsat psi_k u_err'.split()
@@ -33,7 +35,7 @@ class Supply(ct.Structure):
 
 
 class Run(ct.Structure):
-    _fields_ = [(k, D) for k in 'w0 psi0 t_end n_ref t_ref2 n_ref2 t_off t_on'.split()] + [
+    _fields_ = [(k, D) for k in 'w0 psi0 t_end n_ref t_ref2 n_ref2 t_off t_on t_warm warm'.split()] + [
         (k, ct.c_int) for k in 'identify sub seed n_out use_par'.split()]
 
 
@@ -92,7 +94,7 @@ INVERTER = (125e-6, 80.0, 130.0, 6.0, 0.012, 1.5, 900.0)     # ts, i_max, i_trip
 
 def run(name='ABB M3BP IE3', t_end=16.0, n0=0.0, psi0=0.0, n_ref=1475.0, change=None, identify=False, par=None, seed=1, n_out=8,
         heat=1.0, ksat=0.3, nsat=7.0, bars=True, fan=None, udc=540.0, ripple=0.02, u_err=6.0, r_on=0.012, noise=0.3,
-        off=(0.2, -0.1), gain=1.005, dip=None, stop=None, plate=None, inverter=INVERTER, sub=4):
+        off=(0.2, -0.1), gain=1.005, dip=None, stop=None, warm=None, plate=None, inverter=INVERTER, sub=4):
     """One run. Returns the signals (dict of arrays), the list of states [(t, state)] and a summary."""
     q = motors.parameters(name) if isinstance(name, str) else name
     lib = library()
@@ -105,7 +107,7 @@ def run(name='ABB M3BP IE3', t_end=16.0, n0=0.0, psi0=0.0, n_ref=1475.0, change=
                      Supply(udc, ripple, u_err, 1.5, r_on, noise, off[0], off[1], gain, 100/2048, *dip),
                      (D*6)(*(plate or q['plate'])), (D*7)(*inverter),
                      Run(n0*np.pi/30*motors.POLE_PAIRS, psi0, t_end, n_ref, *(change or (1e9, 0.0)), *(stop or (1e9, 1e9)),
-                         int(identify), sub, seed, n_out, int(par is not None)), p, rows, out.ctypes.data_as(ct.POINTER(D)), info)
+                         *(warm or (1e9, 1.0)), int(identify), sub, seed, n_out, int(par is not None)), p, rows, out.ctypes.data_as(ct.POINTER(D)), info)
     used = n if n >= 0 else np.count_nonzero(out[:, 14])
     s = {c: out[:used, k] for k, c in enumerate(COLS)}
     steps = [(info[3 + 2*k], int(info[4 + 2*k])) for k in range(int(info[2]))]
