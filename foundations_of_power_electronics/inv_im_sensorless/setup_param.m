@@ -24,7 +24,7 @@ function param = setup_param(case_name, motor_name)
     %% Time
     param.time.fpwm = 4e3;                              % [Hz] carrier
     param.time.ts = 1/param.time.fpwm/2;                % [s] control: samples at both ends of the carrier
-    param.time.tc = 0.5e-6;                             % [s] step of the power stage; ts and the dead time are multiples of it
+    param.time.tc = 1e-6;                               % [s] step of the power stage; ts and the dead time are multiples of it
     param.time.dead_time = 3e-6;                        % [s]
 
     %% Motor
