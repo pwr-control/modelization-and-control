@@ -68,13 +68,23 @@ def machine(q, heat=1.0, ksat=0.3, nsat=7.0, bars=True):
         ls = 1.6*q['ll']
     else:
         r1, r2, l1, l2, ls = 2*rr, 2*rr, 2*q['ll'], 2*q['ll'], q['ll']
-    psi0 = q['ub']/(2*np.pi*motors.F_N)*0.97
+    psi0 = q['ub']/(2*np.pi*q['plate'][3])*0.97
     return Motor(rs, ls, r1, l1, r2, l2, q['lm'], ksat, nsat, psi0, motors.POLE_PAIRS)
+
+
+def rewound(name, u, f):
+    """The same motor wound for another voltage [V] and frequency [Hz]: same per unit circuit, same power."""
+    q = motors.parameters(name)
+    p, u0, i0, f0, n0, pf = q['plate']
+    ub, ib = u*np.sqrt(2/3), i0*u0/u*np.sqrt(2)
+    z, ll = (ub/ib)/q['zb'], (ub/ib)/q['zb']*f0/f
+    return dict(q, rs=q['rs']*z, rr=q['rr']*z, lm=q['lm']*ll, ll=q['ll']*ll, plate=(p, u, i0*u0/u, f, n0*f/f0, pf), ub=ub, ib=ib,
+                zb=ub/ib, lb=ub/ib/(2*np.pi*f))
 
 
 def true_values(name, heat=1.0, bars=True, r_on=0.012):
     """What the control should find: inverse-gamma circuit in per unit, at the rated flux."""
-    q = motors.parameters(name)
+    q = motors.parameters(name) if isinstance(name, str) else name
     lr = 0.4*q['ll'] if bars else q['ll']
     kr = q['lm']/(q['lm'] + lr)
     return dict(rs=(q['rs']*heat + r_on)/q['zb'], lsigma=(2*q['ll'] - lr + kr*lr)/q['lb'], rr=kr**2*q['rr']*heat/q['zb'],

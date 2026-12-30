@@ -27,6 +27,7 @@ motors: start from rest with the nameplate only, true error of the inverter 6 V
   largest error of the estimated speed [r/min]                                   3.2  OK
   largest error of the angle of the flux [deg]                                   5.4  OK
   largest current [A], limit of the control 80                                   73.6  OK
+  the same motors wound for 460 V, 60 Hz, from rest and from 1000 r/min: 1775 r/min 1771 to 1773, angle error up to 3.6 deg, peak current up to 1.25 pu  OK
 ident: the drive measures the motor, then starts
   motor              rotor        speed estimated   angle    flux  I/Imax   peak |    rs lsigma    rr    lm  u_err
                                 [r/min]   [r/min]   [deg]    [pu]    [pu]    [A] | value of the drive / true value    [V]

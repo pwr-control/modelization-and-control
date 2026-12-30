@@ -10,7 +10,7 @@ change with the temperature.
 
 Parts: files     numbers of setup_param.m against the C code and motors.py
        pwm       mean voltage and dead time of im_pwm_simulink.c
-       motors    the six motors of motors.py, start with the nameplate only
+       motors    the six motors of motors.py, start with the nameplate only; the same motors wound for 460 V, 60 Hz
        ident     the same six motors, parameters measured by the drive
        warm      the motor becomes 100 K warmer after the start, then low speed: the resistance of the stator is measured
                  at the start only
@@ -130,9 +130,22 @@ def table(pool, identify):
     return out
 
 
+def sixty(a):
+    """Nameplate 460 V, 60 Hz; fan of 22 kW at 1800 r/min."""
+    name, n0 = a
+    q = drive.rewound(name, 460.0, 60.0)
+    s, steps, r = drive.run(q, t_end=20.0, n0=n0, n_ref=1775.0, udc=621.0, fan=dict(rho=(1500/1800)**3))
+    return steps[-1][1] == drive.CLOSED, s['n'][-1], s['n_hat'][-1], s['dang'][-1], r['i_peak']/q['ib']
+
+
 def part_motors(pool):
     print('motors: start from rest with the nameplate only, true error of the inverter 6 V')
     table(pool, False)
+    r = np.array(pool.map(sixty, [(n, n0) for n in NAMES for n0 in (0.0, 1000.0)], chunksize=1), float)
+    chk('the same motors wound for 460 V, 60 Hz, from rest and from 1000 r/min: 1775 r/min', np.all(r[:, 0])
+        and np.all(np.abs(r[:, 1] - 1775) < 12) and np.all(np.abs(r[:, 3]) < 10),
+        '%.0f to %.0f, angle error up to %.1f deg, peak current up to %.2f pu' % (r[:, 1].min(), r[:, 1].max(), np.abs(r[:, 3]).max(),
+                                                                               r[:, 4].max()))
 
 
 def part_ident(pool):
