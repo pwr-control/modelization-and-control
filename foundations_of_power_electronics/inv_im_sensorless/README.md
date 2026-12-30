@@ -18,7 +18,7 @@
 |---|---|
 | 1 | Add the `library` repository to the MATLAB path (the init script looks for `C:\github\library`). |
 | 2 | Choose case and motor in `init_model.m` and run it (fills `param`, opens the model). |
-| 3 | Run the simulation, then `plotting_results.m`. One simulated second takes 15 to 21 s of computing. |
+| 3 | Run the simulation, then `plotting_results.m`. One simulated second takes 14 to 17 s of computing. |
 
 | Case | What happens |
 |---|---|
@@ -38,12 +38,12 @@ Motor ABB M3BP IE3, only its nameplate is given to the control; 1475 r/min asked
 
 | Case | Closed loop for good at | Speed at the end, real / estimated | Error of the flux angle at the end | Peak current | DC link |
 |---|---|---|---|---|---|
-| `rest` | 3.3 s | 1476.8 / 1475.4 r/min | -0.6° | 71.9 A | 501 to 568 V |
-| `identify` | 15.4 s | 1476.1 / 1476.5 r/min | 0.5° | 71.9 A | 501 to 578 V |
-| `wind` | 7.5 s | 1476.9 / 1475.4 r/min | 0.0° | 74.3 A | 498 to 581 V |
-| `coast` | 0.3 s | 1475.3 / 1475.0 r/min | 3.7° | 72.2 A | 501 to 566 V |
-| `dip` | 4.8 s, that is 0.8 s after the mains comes back | 1473.5 / 1472.9 r/min | 3.8° | 72.8 A | 368 to 621 V |
-| `slow_down` | 0.3 s | 747.4 / 746.8 r/min | 0.9° | 71.4 A | 502 to 567 V |
+| `rest` | 3.3 s | 1477.2 / 1475.7 r/min | -0.5° | 71.9 A | 520 to 590 V |
+| `identify` | 15.4 s | 1475.8 / 1476.2 r/min | 0.1° | 72.0 A | 520 to 590 V |
+| `wind` | 5.2 s | 1476.1 / 1474.5 r/min | -0.4° | 72.3 A | 519 to 591 V |
+| `coast` | 0.3 s | 1476.5 / 1476.1 r/min | 3.3° | 72.2 A | 520 to 590 V |
+| `dip` | 4.9 s, that is 0.9 s after the mains comes back | 1472.4 / 1471.4 r/min | 3.3° | 72.8 A | 368 to 710 V |
+| `slow_down` | 0.3 s | 747.4 / 748.2 r/min | 1.6° | 71.7 A | 522 to 589 V |
 
 `identify` measures resistances and leakage inductance within 1 % and the magnetizing inductance within 2 %. The motor of the library
 has neither saturation nor skin effect; with both, and with other motors and values, see `check/check_drive_output.txt`. Nothing has
