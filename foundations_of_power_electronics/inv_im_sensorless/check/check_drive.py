@@ -190,7 +190,7 @@ def connected(a):
     q = drive.rewound(name, WRONG[kind], 50.0) if kind in WRONG else right
     s, st, r = drive.run(q, t_end=25.0 if before < 0 else 1.0, plate=right['plate'], heat=heat, u_err=u_err, bars=bars, n0=before,
                          fan=dict(n_wind=before), wires=[100*(kind == 'wire %d missing' % k) for k in (1, 2, 3)])
-    return r['fault'], st[-1][0], r['leakage']
+    return r['fault'], st[-1][0], r['leakage'], r['leakage']/drive.true_values(right, heat, bars)['lsigma']
 
 
 WRONG = {'delta instead of star': 400/np.sqrt(3), 'star instead of delta': 400*np.sqrt(3)}
@@ -203,13 +203,15 @@ def part_connection(pool):
     kinds = ['as on the nameplate', *WRONG, 'wire 1 missing', 'wire 2 missing', 'wire 3 missing']
     rows = [(k, n) for k in kinds for n in (0, -300, 900) if n <= 0 or k not in WRONG]
     jobs = [(name, *x, h, u, b) for x in rows for name in NAMES for h, u in ((0.8, 4.0), (1.4, 8.5)) for b in (False, True)]
-    r = np.array(pool.map(connected, jobs, chunksize=4), float).reshape(len(rows), -1, 3)
+    r = np.array(pool.map(connected, jobs, chunksize=4), float).reshape(len(rows), -1, 4)
     good = {}
     for (k, n), x in zip(rows, r):
         stop = x[x[:, 0] == 13]
         good.setdefault(k == kinds[0], []).extend((x[:, 0] == (0 if k == kinds[0] else 13)))
         print('  %-22s | %12d r/min | %6.3f to %6.3f pu | %2d of %d%s' % (k, n, x[:, 2].min(), x[:, 2].max(), len(stop), len(x),
               ', after %.2f to %.2f s' % (stop[:, 1].min(), stop[:, 1].max()) if len(stop) else ''))
+    print('  the right motors, leakage inductance measured over the true one: %.2f to %.2f at rest, %.2f to %.2f after the brake'
+          % tuple(f(r[k, :, 3]) for k in (0, 1) for f in (np.min, np.max)))
     chk('never if the motor is connected as it must be', all(good[True]), '%d of %d' % (sum(good[True]), len(good[True])))
     chk('always if it is not', all(good[False]), '%d of %d' % (sum(good[False]), len(good[False])))
 

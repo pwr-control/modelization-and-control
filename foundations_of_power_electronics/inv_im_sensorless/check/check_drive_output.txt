@@ -1,64 +1,89 @@
-$ python3 check_drive.py files pwm motors sizes ident warm
+$ python3 check_drive.py files pwm motors sizes connection ident warm
 files
   settings: names and order of im_settings_t, setup_param.m, wrapper             31 values  OK
   settings: values of setup_param.m = im_settings_default()                        OK
   motors: table of setup_param.m = motors.py                                     largest difference 5.7e-04  OK
   log: signals of param.sim.log_drive are outputs of the wrapper                   OK
 pwm
-  never both switches of a leg on                                                  OK
-  dead time: twice in each period of the carrier                                 6 steps of 250  OK
+  125 steps in half a period: never both switches of a leg on                      OK
+  dead time: twice in each period of the carrier                                 3 steps  OK
+  mean of the duty cycle, although a step is 0.8 %                               error 7.5e-05  OK
+  250 steps in half a period: never both switches of a leg on                      OK
+  dead time: twice in each period of the carrier                                 6 steps  OK
   mean of the duty cycle, although a step is 0.4 %                               error 1.5e-04  OK
 motors: start from rest with the nameplate only, true error of the inverter 6 V
   motor              rotor        speed estimated   angle    flux  I/Imax   peak |    rs lsigma    rr    lm  u_err
                                 [r/min]   [r/min]   [deg]    [pu]    [pu]    [A] | value of the drive / true value    [V]
-  ABB M3BP IE2       one cage    1474.1    1475.0     5.4    0.76    1.00   71.3 |  0.99   0.73  1.05  0.88   6.00
-  ABB M3BP IE2       bars        1472.5    1475.1     2.7    0.78    1.01   70.8 |  0.99   0.72  0.99  0.85   6.00
-  ABB M3BP IE3       one cage    1474.4    1474.9     4.4    0.76    1.00   72.1 |  0.99   0.79  1.05  0.91   6.00
-  ABB M3BP IE3       bars        1473.1    1474.7     1.4    0.78    0.99   71.5 |  0.99   0.77  0.99  0.88   6.00
-  WEG W22 IE2        one cage    1473.3    1474.8    -0.9    0.80    0.99   69.5 |  0.99   1.11  0.97  1.05   6.00
-  WEG W22 IE2        bars        1471.6    1474.8    -2.7    0.81    0.98   69.5 |  0.99   1.09  0.92  1.03   6.00
-  WEG W22 IE3        one cage    1473.3    1474.8    -1.9    0.77    0.99   69.7 |  0.99   1.25  0.94  1.08   6.00
-  WEG W22 IE3        bars        1472.0    1474.7    -3.6    0.79    0.99   69.5 |  0.99   1.23  0.90  1.05   6.00
-  WEG W22 IE4        one cage    1474.2    1474.9     0.1    0.80    0.97   73.6 |  0.99   1.03  0.98  1.01   6.00
-  WEG W22 IE4        bars        1473.2    1475.1    -1.6    0.82    0.95   73.1 |  0.99   1.01  0.92  0.98   6.00
-  Cantoni 3SIE IE3   one cage    1473.3    1475.1    -1.2    0.81    0.97   70.8 |  0.99   1.17  0.94  1.02   6.00
-  Cantoni 3SIE IE3   bars        1472.1    1475.1    -2.7    0.83    0.96   70.6 |  0.99   1.15  0.90  1.00   6.00
+  ABB M3BP IE2       one cage    1475.6    1474.5     0.1    0.75    1.01   70.8 |  0.99   1.03  1.05  0.88   6.00
+  ABB M3BP IE2       bars        1474.1    1475.0    -3.0    0.77    1.00   70.4 |  0.99   1.03  0.99  0.85   6.00
+  ABB M3BP IE3       one cage    1475.4    1475.0     0.6    0.76    1.00   71.7 |  0.99   1.03  1.05  0.91   6.00
+  ABB M3BP IE3       bars        1474.2    1474.6    -2.6    0.78    0.99   71.2 |  0.99   1.02  0.99  0.88   6.00
+  WEG W22 IE2        one cage    1472.9    1474.8    -0.1    0.80    0.98   69.6 |  0.99   1.03  0.97  1.05   6.00
+  WEG W22 IE2        bars        1471.3    1474.9    -2.0    0.81    0.98   69.5 |  0.99   1.03  0.92  1.03   6.00
+  WEG W22 IE3        one cage    1472.5    1474.8     0.2    0.77    0.99   69.9 |  0.99   1.03  0.94  1.08   6.00
+  WEG W22 IE3        bars        1471.3    1474.7    -1.6    0.79    0.98   69.7 |  0.99   1.03  0.90  1.05   6.00
+  WEG W22 IE4        one cage    1474.2    1474.9     0.2    0.80    0.97   73.6 |  0.99   1.03  0.98  1.01   6.00
+  WEG W22 IE4        bars        1473.2    1475.1    -1.8    0.82    0.95   73.1 |  0.99   1.02  0.92  0.98   6.00
+  Cantoni 3SIE IE3   one cage    1472.9    1475.1     0.2    0.81    0.97   70.9 |  0.99   1.03  0.94  1.02   6.00
+  Cantoni 3SIE IE3   bars        1471.7    1475.1    -1.5    0.83    0.96   70.6 |  0.99   1.03  0.90  1.00   6.00
   all arrive                                                                       OK
-  largest error of the estimated speed [r/min]                                   3.2  OK
-  largest error of the angle of the flux [deg]                                   5.4  OK
+  largest error of the estimated speed [r/min]                                   3.5  OK
+  largest error of the angle of the flux [deg]                                   3.0  OK
   largest current [A], limit of the control 80                                   73.6  OK
-  the same motors wound for 460 V, 60 Hz, from rest and from 1000 r/min: 1775 r/min 1771 to 1773, angle error up to 3.6 deg, peak current up to 1.25 pu  OK
+  the same motors wound for 460 V, 60 Hz, from rest and from 1000 r/min: 1775 r/min 1771 to 1774, angle error up to 3.6 deg, peak current up to 1.25 pu  OK
 sizes: other motors, true leakage 0.16 and 0.26 pu, 60 and 40 % of the losses in the stator; each at rest, against the wind,
   with the fan already turning, and with the measurement of the motor
   motor            | arrived |  speed error [%]  angle [deg] peak [pu]
-  4 kW, 4 poles    |   8/  8 |   -0.35 to  0.42          5.3      1.24
-  7.5 kW, 4 poles  |   8/  8 |   -0.36 to  0.22          4.6      1.24
-  11 kW, 2 poles   |   8/  8 |   -0.37 to  0.13          4.6      1.24
-  15 kW, 4 poles   |   8/  8 |   -0.31 to  0.19          4.1      1.24
-  15 kW, 8 poles   |   8/  8 |   -0.28 to  0.33          3.8      1.24
-  22 kW, 2 poles   |   8/  8 |   -0.34 to  0.12          4.3      1.23
-  22 kW, 6 poles   |   8/  8 |   -0.26 to  0.22          3.8      1.24
-  30 kW, 4 poles   |   8/  8 |   -0.29 to  0.11          3.9      1.06
+  4 kW, 4 poles    |   8/  8 |   -0.17 to  0.36          7.5      1.24
+  7.5 kW, 4 poles  |   8/  8 |   -0.38 to  0.25          4.3      1.24
+  11 kW, 2 poles   |   8/  8 |   -0.39 to  0.16          4.0      1.24
+  15 kW, 4 poles   |   8/  8 |   -0.32 to  0.23          3.8      1.24
+  15 kW, 8 poles   |   8/  8 |   -0.27 to  0.34          4.7      1.24
+  22 kW, 2 poles   |   8/  8 |   -0.33 to  0.13          3.6      1.23
+  22 kW, 6 poles   |   8/  8 |   -0.27 to  0.25          3.8      1.24
+  30 kW, 4 poles   |   8/  8 |   -0.29 to  0.14          3.0      1.06
   all arrive                                                                     64 of 64  OK
-  largest errors of speed [%] and angle [deg]                                    0.42, 5.3  OK
+  largest errors of speed [%] and angle [deg]                                    0.39, 7.5  OK
+connection: the motor is not connected as the nameplate says; rotor at rest, turned backwards by the wind and braked first, or
+  already turning forwards: then the leakage inductance is not measured, only a missing wire is seen
+                         |   before the start | leakage inductance   | stop with the fault 13
+  as on the nameplate    |            0 r/min |  0.158 to  0.296 pu |  0 of 24
+  as on the nameplate    |         -300 r/min |  0.149 to  0.302 pu |  0 of 24
+  as on the nameplate    |          900 r/min |  0.000 to  0.000 pu |  0 of 24
+  delta instead of star  |            0 r/min |  0.045 to  0.104 pu | 24 of 24, after 0.32 to 0.32 s
+  delta instead of star  |         -300 r/min |  0.058 to  0.113 pu | 24 of 24, after 4.18 to 22.08 s
+  star instead of delta  |            0 r/min |  0.464 to  0.962 pu | 24 of 24, after 0.32 to 0.32 s
+  star instead of delta  |         -300 r/min |  0.386 to  0.952 pu | 24 of 24, after 3.90 to 6.35 s
+  wire 1 missing         |            0 r/min |  0.000 to  0.000 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 1 missing         |         -300 r/min |  0.000 to  0.000 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 1 missing         |          900 r/min |  0.000 to  0.000 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 2 missing         |            0 r/min | -0.746 to -0.563 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 2 missing         |         -300 r/min | -0.688 to -0.477 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 2 missing         |          900 r/min | -0.717 to -0.510 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 3 missing         |            0 r/min | -0.769 to  0.000 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 3 missing         |         -300 r/min | -0.719 to -0.512 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 3 missing         |          900 r/min | -0.744 to -0.537 pu | 24 of 24, after 0.32 to 0.32 s
+  the right motors, leakage inductance measured over the true one: 0.99 to 1.09 at rest, 0.85 to 1.23 after the brake
+  never if the motor is connected as it must be                                  72 of 72  OK
+  always if it is not                                                            312 of 312  OK
 ident: the drive measures the motor, then starts
   motor              rotor        speed estimated   angle    flux  I/Imax   peak |    rs lsigma    rr    lm  u_err
                                 [r/min]   [r/min]   [deg]    [pu]    [pu]    [A] | value of the drive / true value    [V]
-  ABB M3BP IE2       one cage    1473.3    1475.1     1.4    0.76    1.00   71.1 |  0.99   0.98  0.98  0.85   6.03
-  ABB M3BP IE2       bars        1479.8    1474.7    -3.4    0.77    1.02   70.2 |  0.99   1.04  1.17  0.85   6.03
-  ABB M3BP IE3       one cage    1474.1    1474.9     1.1    0.76    0.99   71.8 |  0.99   0.99  0.99  0.93   6.03
-  ABB M3BP IE3       bars        1478.9    1474.7    -2.9    0.78    1.01   71.0 |  0.99   1.03  1.18  0.93   6.03
-  WEG W22 IE2        one cage    1473.4    1474.9     0.8    0.80    0.99   69.8 |  0.99   0.99  0.99  0.94   6.03
-  WEG W22 IE2        bars        1478.3    1474.9    -1.8    0.81    0.99   69.5 |  0.99   1.03  1.09  0.94   6.03
-  WEG W22 IE3        one cage    1474.1    1475.1     0.8    0.77    0.99   69.9 |  0.99   0.99  1.00  1.05   6.02
+  ABB M3BP IE2       one cage    1473.3    1474.9     1.1    0.76    1.00   71.1 |  0.99   0.98  0.98  0.85   6.03
+  ABB M3BP IE2       bars        1479.8    1474.7    -3.5    0.77    1.02   70.2 |  0.99   1.04  1.17  0.85   6.03
+  ABB M3BP IE3       one cage    1474.1    1475.0     1.2    0.76    0.99   71.9 |  0.99   0.99  1.00  0.93   6.03
+  ABB M3BP IE3       bars        1478.9    1474.7    -2.8    0.78    1.01   71.0 |  0.99   1.03  1.18  0.93   6.03
+  WEG W22 IE2        one cage    1473.4    1474.8     0.8    0.80    0.99   69.8 |  0.99   0.99  0.99  0.94   6.03
+  WEG W22 IE2        bars        1478.3    1475.1    -1.7    0.81    0.99   69.5 |  0.99   1.03  1.09  0.94   6.03
+  WEG W22 IE3        one cage    1474.1    1475.0     0.7    0.77    0.99   70.1 |  0.99   0.99  1.00  1.05   6.02
   WEG W22 IE3        bars        1476.8    1475.0    -1.7    0.79    0.99   69.5 |  0.99   1.02  1.07  1.08   6.02
-  WEG W22 IE4        one cage    1474.6    1475.1     0.6    0.80    0.96   73.7 |  0.99   0.99  1.01  1.01   6.02
+  WEG W22 IE4        one cage    1474.6    1475.1     0.7    0.80    0.96   73.7 |  0.99   0.99  1.01  1.01   6.02
   WEG W22 IE4        bars        1477.0    1475.1    -1.8    0.82    0.96   73.1 |  0.99   1.02  1.11  1.08   6.02
-  Cantoni 3SIE IE3   one cage    1474.1    1475.0     0.8    0.81    0.97   71.0 |  0.99   0.99  0.99  0.99   6.02
+  Cantoni 3SIE IE3   one cage    1474.1    1475.1     0.8    0.81    0.97   70.9 |  0.99   0.99  0.99  0.99   6.02
   Cantoni 3SIE IE3   bars        1477.2    1474.9    -1.6    0.82    0.97   70.4 |  0.99   1.02  1.09  0.99   6.02
   all arrive                                                                       OK
   largest error of the estimated speed [r/min]                                   5.1  OK
-  largest error of the angle of the flux [deg]                                   3.4  OK
+  largest error of the angle of the flux [deg]                                   3.5  OK
   largest current [A], limit of the control 80                                   73.7  OK
   one cage: rs over the true value                                               0.99 to 0.99  OK
   one cage: lsigma over the true value                                           0.98 to 0.99  OK
@@ -73,9 +98,9 @@ warm: start with the motor at 20 degC, 600 r/min; resistances 1.39 times larger 
   then a low speed. Six motors, one cage or bars
   parameters     speed |     runs    speed error      angle error    largest angle
                [r/min] |     good        [r/min] at the end [deg]      error [deg]
-  nameplate        300 |   12/ 12   -0.2 to  0.5    -1.4 to   3.2              4.0
+  nameplate        300 |   12/ 12   -0.0 to  0.4    -0.8 to   2.2              3.0
   nameplate, 300 r/min: holds the speed                                            OK
-  nameplate        150 |   12/ 12   -0.5 to  0.9    -2.5 to   6.0              7.0
+  nameplate        150 |   12/ 12   -0.3 to  0.7    -1.6 to   4.4              5.3
   nameplate, 150 r/min: holds the speed                                            OK
   measured         300 |   12/ 12    0.1 to  0.8    -0.4 to   2.2              3.1
   measured, 300 r/min: holds the speed                                             OK
@@ -111,9 +136,9 @@ random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those o
   sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm
   parameters run                                                  |  arrived    at the  largest angle of    speed
                                                                   |          first try cur. [A] flux [d]  [r/min]
-  nameplate  start from rest                                      |  100/100   100/100       77      8.0     19.3
+  nameplate  start from rest                                      |  100/100   100/100       77      5.3     19.3
   rest, nameplate: all arrive                                                      OK
-  measured   start from rest                                      |  100/100   100/100       77      5.2     20.9
+  measured   start from rest                                      |  100/100   100/100       77      5.1     20.9
   rest, measured: all arrive                                                       OK
 ALL CHECKS PASSED
 
@@ -123,9 +148,9 @@ random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those o
   sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm
   parameters run                                                  |  arrived    at the  largest angle of    speed
                                                                   |          first try cur. [A] flux [d]  [r/min]
-  nameplate  fan turned backwards by the wind, 50 to 400 r/min    |  100/100   100/100       79      9.4     20.7
+  nameplate  fan turned backwards by the wind, 50 to 400 r/min    |  100/100   100/100       79      7.4     20.5
   wind, nameplate: all arrive                                                      OK
-  measured   fan turned backwards by the wind, 50 to 400 r/min    |  100/100   100/100       79      6.8     17.7
+  measured   fan turned backwards by the wind, 50 to 400 r/min    |  100/100   100/100       79      7.0     19.9
   wind, measured: all arrive                                                       OK
 ALL CHECKS PASSED
 
@@ -147,9 +172,9 @@ random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those o
   sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm
   parameters run                                                  |  arrived    at the  largest angle of    speed
                                                                   |          first try cur. [A] flux [d]  [r/min]
-  nameplate  mains missing for 10 ms to 3 s at rated speed        |  100/100   100/100       80     10.5     17.3
+  nameplate  mains missing for 10 ms to 3 s at rated speed        |  100/100   100/100       80      5.6     18.2
   dip, nameplate: all arrive                                                       OK
-  measured   mains missing for 10 ms to 3 s at rated speed        |  100/100   100/100       80      6.0     24.1
+  measured   mains missing for 10 ms to 3 s at rated speed        |  100/100   100/100       80      6.2     24.1
   dip, measured: all arrive                                                        OK
 ALL CHECKS PASSED
 
@@ -159,8 +184,8 @@ random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those o
   sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm
   parameters run                                                  |  arrived    at the  largest angle of    speed
                                                                   |          first try cur. [A] flux [d]  [r/min]
-  nameplate  stop and new start after 10 ms to 4 s                |  100/100   100/100       80      7.9     18.7
+  nameplate  stop and new start after 10 ms to 4 s                |  100/100   100/100       80      4.1     19.0
   restart, nameplate: all arrive                                                   OK
-  measured   stop and new start after 10 ms to 4 s                |  100/100   100/100       80      5.4     23.2
+  measured   stop and new start after 10 ms to 4 s                |  100/100   100/100       80      3.9     23.2
   restart, measured: all arrive                                                    OK
 ALL CHECKS PASSED

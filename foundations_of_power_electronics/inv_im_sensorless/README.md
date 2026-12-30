@@ -18,7 +18,7 @@
 |---|---|
 | 1 | Add the `library` repository to the MATLAB path (the init script looks for `C:\github\library`). |
 | 2 | Choose case and motor in `init_model.m` and run it (fills `param`, opens the model). |
-| 3 | Run the simulation, then `plotting_results.m`. |
+| 3 | Run the simulation, then `plotting_results.m`. One simulated second takes about 30 s of computing. |
 
 | Case | What happens |
 |---|---|
@@ -35,7 +35,7 @@
 |---|---|---|
 | `param.time.fpwm` | 4 kHz | samples at both ends of the carrier, duty cycles applied one sample later |
 | `param.time.ts` | 125 µs | control |
-| `param.time.tc` | 0.5 µs | power stage: Simscape local solver, Backward Euler |
+| `param.time.tc` | 1 µs | power stage: Simscape local solver, Partitioning. Half the step with Backward Euler gives the same signals and takes 5 times as long |
 | `param.time.dead_time` | 3 µs | 6.5 V lost in each phase at 540 V, given back by the control |
 | `param.motor.plate` | 6 numbers | the nameplate: all that the control knows about the motor |
 | `param.ctrl.settings` | 31 numbers | settings of the control in per unit, the same for all the motors |
@@ -94,10 +94,11 @@ amplitude of the flux comes at every step from a scalar current model with satur
 | `ccode/im_drive_simulink.[ch]` | the C Caller of the control |
 | `ccode/im_pwm_simulink.[ch]` | the C Caller of the PWM timer with the dead time, only for the simulation |
 | `build_model.m` | writes the .slx by script; needed only to change its structure |
+| `results/` | the six cases run in Simulink with `run_cases.m`: signals every 20 ms, printed summary (`run_cases_output.txt`), diagrams of the model |
 | `check/` | simulated motor in C with saturation, bars with skin effect, temperature (`plant.c`), motor data (`motors.py`), checks: `check_drive.py` on the PC, `check_arm.py` on an emulated Cortex-M33 |
 
 On the microcontroller: `im_drive.c`, `im_motor.c`, `im_listen.c`, `im_ident.c`, `im_obsv.c` and `bemf_obsv.c` of the library.
 Single precision, no dynamic memory; the inverter is described by the seven numbers of `im_inverter_t`.
-Compiled for a Cortex-M33 with single precision unit: 11.5 kB of code, 0.85 kB of data, at most 1850 instructions in a sample, that
+Compiled for a Cortex-M33 with single precision unit: 12.2 kB of code, 0.88 kB of data, at most 1880 instructions in a sample, that
 is about 15 µs of the 125 µs at 250 MHz with 2 cycles for each instruction; in the emulator the results are those of the PC
 (`check/check_arm_output.txt`). The time on the real microcontroller is still to be measured.

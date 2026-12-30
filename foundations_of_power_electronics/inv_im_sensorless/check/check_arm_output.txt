@@ -1,24 +1,24 @@
 $ python3 check_arm.py
 compiled for the Cortex-M33 with -O2
   no warnings, nothing in double precision                                         OK
-  code of the control with bemf_obsv 11.5 kB, IM_DRIVE 848 bytes; functions of the C library: atan2f, cosf, fmodf, memcpy, sinf, sqrtf
+  code of the control with bemf_obsv 12.2 kB, IM_DRIVE 876 bytes; functions of the C library: atan2f, cosf, fmodf, memcpy, sinf, sqrtf
 start from rest: LISTEN 0.000, BRAKE 0.315, IMPOSED 2.315, CLOSED 3.315
   states at the same samples as on the PC                                          OK
-  largest difference: speed, estimated speed                                     0.004, 0.020 r/min  OK
-  LISTEN     2520 samples:   392 instructions on average,   872 at most
+  largest difference: speed, estimated speed                                     0.005, 0.022 r/min  OK
+  LISTEN     2520 samples:   398 instructions on average,   978 at most
   BRAKE     15998 samples:   951 instructions on average,  1139 at most
-  IMPOSED    8000 samples:  1366 instructions on average,  1742 at most
+  IMPOSED    8000 samples:  1365 instructions on average,  1742 at most
   CLOSED    21481 samples:  1397 instructions on average,  1617 at most
 fan that turns at 900 r/min: LISTEN 0.000, FLUX 0.115, CLOSED 0.276
   states at the same samples as on the PC                                          OK
-  largest difference: speed, estimated speed                                     0.006, 0.013 r/min  OK
-  LISTEN      920 samples:   392 instructions on average,  1842 at most
+  largest difference: speed, estimated speed                                     0.006, 0.016 r/min  OK
+  LISTEN      920 samples:   400 instructions on average,  1875 at most
   FLUX       1288 samples:  1290 instructions on average,  1493 at most
-  CLOSED    21791 samples:  1393 instructions on average,  1610 at most
+  CLOSED    21791 samples:  1393 instructions on average,  1671 at most
 measurement of the motor: LISTEN 0.000, IDENT 0.315, PAUSE 10.915
   states at the same samples as on the PC                                          OK
   largest difference: speed, estimated speed                                     0.001, 0.000 r/min  OK
-  LISTEN     2520 samples:   392 instructions on average,   813 at most
+  LISTEN     2520 samples:   398 instructions on average,   914 at most
   IDENT     84797 samples:   440 instructions on average,   791 at most
   PAUSE      2282 samples:   102 instructions on average,   102 at most
   at 2 cycles for each instruction and 250 MHz: time of a sample, share of the 125 us 15 us, 12 %  OK
