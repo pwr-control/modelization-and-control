@@ -69,7 +69,7 @@ def machine(q, heat=1.0, ksat=0.3, nsat=7.0, bars=True):
     else:
         r1, r2, l1, l2, ls = 2*rr, 2*rr, 2*q['ll'], 2*q['ll'], q['ll']
     psi0 = q['ub']/(2*np.pi*q['plate'][3])*0.97
-    return Motor(rs, ls, r1, l1, r2, l2, q['lm'], ksat, nsat, psi0, motors.POLE_PAIRS)
+    return Motor(rs, ls, r1, l1, r2, l2, q['lm'], ksat, nsat, psi0, q.get('pp', motors.POLE_PAIRS))
 
 
 def rewound(name, u, f):
@@ -91,11 +91,30 @@ def true_values(name, heat=1.0, bars=True, r_on=0.012):
                 lm=kr*q['lm']/q['lb'])
 
 
-def load(j_motor, j=2.0, t_brk=7.0, t_c=2.0, n_wind=0.0, rho=1.0):
+def of_nameplate(plate, lsigma, share):
+    """A motor with this nameplate (W, V, A, Hz, r/min, power factor), as motors.parameters() gives it: circuit of the rated point with
+    the leakage inductance lsigma [pu] and the share of the losses that the winding of the stator has."""
+    p, u, i, f, n, pf = plate
+    pp, ub, ib = int(60*f//n), u*np.sqrt(2/3), i*np.sqrt(2)
+    zb, lb = ub/ib, ub/ib/(2*np.pi*f)
+    current = pf - 1j*np.sqrt(1 - pf**2)
+    rs = share*(1 - p/(np.sqrt(3)*u*i*pf))*pf
+    psi = (1 - rs*current)/1j - lsigma*current
+    idq = current*np.conj(psi)/abs(psi)
+    # inverse-gamma circuit, then the same leakage in stator and rotor
+    lm, rr, ll = abs(psi)/idq.real, (1 - n*pp/(60*f))*abs(psi)/idq.imag, lsigma/2
+    for _ in range(50):
+        m = (lm + np.sqrt(lm**2 + 4*lm*ll))/2           # lm = m^2/(m + ll)
+        k = m/(m + ll)
+        ll = lsigma/(1 + k)
+    return dict(rs=rs*zb, rr=rr/k**2*zb, lm=m*lb, ll=ll*lb, j=0.0, plate=plate, ub=ub, ib=ib, zb=zb, lb=lb, pp=pp)
+
+
+def load(j_motor, j=2.0, t_brk=7.0, t_c=2.0, n_wind=0.0, rho=1.0, p_nom=22e3, n_nom=1500.0):
     """Fan of 22 kW at 1500 r/min, friction included: the laws of the block propeller of the library."""
-    w_nom = 1500*np.pi/30
-    t_nom = 22e3/w_nom - t_c
-    x = n_wind/1500
+    w_nom = n_nom*np.pi/30
+    t_nom = p_nom/w_nom - t_c
+    x = n_wind/n_nom
     return Load(j + j_motor, t_nom*rho, w_nom, t_brk, t_c, 0.1, t_nom*rho*x*abs(x) + t_c*np.tanh(n_wind*np.pi/30/0.01))
 
 
@@ -116,7 +135,7 @@ def run(name='ABB M3BP IE3', t_end=16.0, n0=0.0, psi0=0.0, n_ref=1475.0, change=
     n = lib.simulate(machine(q, heat, ksat, nsat, bars), load(q['j'], **(fan or {})),
                      Supply(udc, ripple, u_err, 1.5, r_on, noise, off[0], off[1], gain, 100/2048, *dip),
                      (D*6)(*(plate or q['plate'])), (D*7)(*inverter),
-                     Run(n0*np.pi/30*motors.POLE_PAIRS, psi0, t_end, n_ref, *(change or (1e9, 0.0)), *(stop or (1e9, 1e9)),
+                     Run(n0*np.pi/30*q.get('pp', motors.POLE_PAIRS), psi0, t_end, n_ref, *(change or (1e9, 0.0)), *(stop or (1e9, 1e9)),
                          *(warm or (1e9, 1.0)), int(identify), sub, seed, n_out, int(par is not None)), p, rows, out.ctypes.data_as(ct.POINTER(D)), info)
     used = n if n >= 0 else np.count_nonzero(out[:, 14])
     s = {c: out[:used, k] for k, c in enumerate(COLS)}

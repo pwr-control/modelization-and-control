@@ -1,4 +1,4 @@
-$ python3 check_drive.py files pwm motors ident warm
+$ python3 check_drive.py files pwm motors sizes ident warm
 files
   settings: names and order of im_settings_t, setup_param.m, wrapper             31 values  OK
   settings: values of setup_param.m = im_settings_default()                        OK
@@ -28,6 +28,19 @@ motors: start from rest with the nameplate only, true error of the inverter 6 V
   largest error of the angle of the flux [deg]                                   5.4  OK
   largest current [A], limit of the control 80                                   73.6  OK
   the same motors wound for 460 V, 60 Hz, from rest and from 1000 r/min: 1775 r/min 1771 to 1773, angle error up to 3.6 deg, peak current up to 1.25 pu  OK
+sizes: other motors, true leakage 0.16 and 0.26 pu, 60 and 40 % of the losses in the stator; each at rest, against the wind,
+  with the fan already turning, and with the measurement of the motor
+  motor            | arrived |  speed error [%]  angle [deg] peak [pu]
+  4 kW, 4 poles    |   8/  8 |   -0.35 to  0.42          5.3      1.24
+  7.5 kW, 4 poles  |   8/  8 |   -0.36 to  0.22          4.6      1.24
+  11 kW, 2 poles   |   8/  8 |   -0.37 to  0.13          4.6      1.24
+  15 kW, 4 poles   |   8/  8 |   -0.31 to  0.19          4.1      1.24
+  15 kW, 8 poles   |   8/  8 |   -0.28 to  0.33          3.8      1.24
+  22 kW, 2 poles   |   8/  8 |   -0.34 to  0.12          4.3      1.23
+  22 kW, 6 poles   |   8/  8 |   -0.26 to  0.22          3.8      1.24
+  30 kW, 4 poles   |   8/  8 |   -0.29 to  0.11          3.9      1.06
+  all arrive                                                                     64 of 64  OK
+  largest errors of speed [%] and angle [deg]                                    0.42, 5.3  OK
 ident: the drive measures the motor, then starts
   motor              rotor        speed estimated   angle    flux  I/Imax   peak |    rs lsigma    rr    lm  u_err
                                 [r/min]   [r/min]   [deg]    [pu]    [pu]    [A] | value of the drive / true value    [V]

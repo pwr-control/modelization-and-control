@@ -11,6 +11,7 @@ change with the temperature.
 Parts: files     numbers of setup_param.m against the C code and motors.py
        pwm       mean voltage and dead time of im_pwm_simulink.c
        motors    the six motors of motors.py, start with the nameplate only; the same motors wound for 460 V, 60 Hz
+       sizes     motors of 4 to 30 kW with 2 to 8 poles, same settings of the control
        ident     the same six motors, parameters measured by the drive
        warm      the motor becomes 100 K warmer after the start, then low speed: the resistance of the stator is measured
                  at the start only
@@ -146,6 +147,40 @@ def part_motors(pool):
         and np.all(np.abs(r[:, 1] - 1775) < 12) and np.all(np.abs(r[:, 3]) < 10),
         '%.0f to %.0f, angle error up to %.1f deg, peak current up to %.2f pu' % (r[:, 1].min(), r[:, 1].max(), np.abs(r[:, 3]).max(),
                                                                                r[:, 4].max()))
+
+
+# usual nameplates, not of a catalogue: W, V, A, Hz, r/min, power factor; inertia of the fan [kg m2]
+SIZES = {'4 kW, 4 poles': ((4e3, 400.0, 8.2, 50.0, 1450.0, 0.80), 0.2), '7.5 kW, 4 poles': ((7.5e3, 400.0, 14.6, 50.0, 1465.0, 0.82), 0.5),
+         '11 kW, 2 poles': ((11e3, 400.0, 19.7, 50.0, 2940.0, 0.88), 0.3), '15 kW, 4 poles': ((15e3, 400.0, 28.6, 50.0, 1470.0, 0.82), 1.2),
+         '15 kW, 8 poles': ((15e3, 400.0, 32.0, 50.0, 730.0, 0.76), 6.0), '22 kW, 2 poles': ((22e3, 400.0, 38.8, 50.0, 2950.0, 0.88), 0.7),
+         '22 kW, 6 poles': ((22e3, 400.0, 43.4, 50.0, 980.0, 0.79), 4.0), '30 kW, 4 poles': ((30e3, 400.0, 55.0, 50.0, 1480.0, 0.84), 3.0)}
+
+
+def size(a):
+    """Start at rest, against the wind (20 % of the speed), of a fan that turns (60 %), with measurement; reference 98.3 %."""
+    name, lsigma, share, x, identify = a
+    plate, j = SIZES[name]
+    q = drive.of_nameplate(plate, lsigma, share)
+    n1 = 60*plate[3]/q['pp']
+    t = plate[0]/(n1*np.pi/30)
+    s, steps, r = drive.run(q, t_end=32.0 if identify else 20.0, n0=x*n1, n_ref=0.983*n1, identify=identify,
+                            fan=dict(j=j, t_brk=0.05*t, t_c=0.015*t, n_wind=x*n1, p_nom=plate[0], n_nom=n1))
+    late = s['t'] > s['t'][-1] - 1
+    return (steps[-1][1] == drive.CLOSED and abs(s['n'][-1]/n1 - 0.983) < 0.01, 100*(s['n_hat'][-1] - s['n'][-1])/n1,
+            np.abs(s['dang'][late]).max(), r['i_peak']/q['ib'])
+
+
+def part_sizes(pool):
+    print('sizes: other motors, true leakage 0.16 and 0.26 pu, 60 and 40 % of the losses in the stator; each at rest, against the wind,'
+          '\n  with the fan already turning, and with the measurement of the motor')
+    jobs = [(n, *m, x, i) for n in SIZES for m in ((0.16, 0.6), (0.26, 0.4)) for x, i in ((0.0, False), (-0.2, False), (0.6, False), (0.0, True))]
+    r = np.array(pool.map(size, jobs, chunksize=1), float).reshape(len(SIZES), -1, 4)
+    print('  %-16s | %7s | %16s %12s %9s' % ('motor', 'arrived', 'speed error [%]', 'angle [deg]', 'peak [pu]'))
+    for n, x in zip(SIZES, r):
+        print('  %-16s | %3d/%3d | %7.2f to %5.2f %12.1f %9.2f' % (n, x[:, 0].sum(), len(x), x[:, 1].min(), x[:, 1].max(), x[:, 2].max(), x[:, 3].max()))
+    x = r.reshape(-1, 4)
+    chk('all arrive', x[:, 0].all(), '%d of %d' % (x[:, 0].sum(), len(x)))
+    chk('largest errors of speed [%] and angle [deg]', np.abs(x[:, 1]).max() < 1 and x[:, 2].max() < 10, '%.2f, %.1f' % (np.abs(x[:, 1]).max(), x[:, 2].max()))
 
 
 def part_ident(pool):
@@ -338,7 +373,7 @@ def part_simulink():
 
 
 if __name__ == '__main__':
-    parts = 'files pwm motors ident warm listen random simulink'.split()
+    parts = 'files pwm motors sizes ident warm listen random simulink'.split()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('parts', nargs='*', default=parts, metavar='part', help=', '.join(parts))
     p.add_argument('--runs', type=int, default=60)
@@ -349,7 +384,8 @@ if __name__ == '__main__':
         for part in parts:
             if part not in a.parts:
                 continue
-            {'files': part_files, 'pwm': part_pwm, 'motors': lambda: part_motors(pool), 'ident': lambda: part_ident(pool),
+            {'files': part_files, 'pwm': part_pwm, 'motors': lambda: part_motors(pool),
+             'sizes': lambda: part_sizes(pool), 'ident': lambda: part_ident(pool),
              'warm': lambda: part_warm(pool), 'listen': lambda: part_listen(pool, a.runs), 'random': lambda: part_random(pool, a.runs, a.kinds.split(',')),
              'simulink': part_simulink}[part]()
     print('ALL CHECKS PASSED' if not failed else '%d CHECK(S) FAILED: %s' % (len(failed), '; '.join(failed)))

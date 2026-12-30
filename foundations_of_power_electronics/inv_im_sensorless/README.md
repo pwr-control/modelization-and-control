@@ -59,6 +59,9 @@ For this reason the control does not use a fixed set of parameters. Two ways:
 - **measured** (`param.ctrl.identify = 1`): at the first start with the fan at rest the drive measures in 11 s, without torque,
   resistances, leakage, magnetizing curve and voltage error of the inverter (`ccode/im_ident.h`).
 
+The settings of the control are in per unit and do not change with the motor: with the nameplate only it also starts motors of
+4 to 30 kW with 2 to 8 poles (part `sizes` of `check/check_drive.py`; usual nameplates, not of a catalogue).
+
 ## What the drive does
 
 | State | What it does | Goes on when |
