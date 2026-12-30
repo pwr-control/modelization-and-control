@@ -87,7 +87,10 @@ amplitude of the flux comes at every step from a scalar current model with satur
 | `ccode/im_drive_simulink.[ch]` | the C Caller of the control |
 | `ccode/im_pwm_simulink.[ch]` | the C Caller of the PWM timer with the dead time, only for the simulation |
 | `build_model.m` | writes the .slx by script; needed only to change its structure |
-| `check/` | simulated motor in C with saturation, bars with skin effect, temperature (`plant.c`), motor data (`motors.py`), checks |
+| `check/` | simulated motor in C with saturation, bars with skin effect, temperature (`plant.c`), motor data (`motors.py`), checks: `check_drive.py` on the PC, `check_arm.py` on an emulated Cortex-M33 |
 
 On the microcontroller: `im_drive.c`, `im_motor.c`, `im_listen.c`, `im_ident.c`, `im_obsv.c` and `bemf_obsv.c` of the library.
 Single precision, no dynamic memory; the inverter is described by the seven numbers of `im_inverter_t`.
+Compiled for a Cortex-M33 with single precision unit: 11.5 kB of code, 0.85 kB of data, at most 1850 instructions in a sample, that
+is about 15 µs of the 125 µs at 250 MHz with 2 cycles for each instruction; in the emulator the results are those of the PC
+(`check/check_arm_output.txt`). The time on the real microcontroller is still to be measured.
