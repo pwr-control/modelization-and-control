@@ -36,6 +36,7 @@ typedef struct {
 	double w0;							/* electrical speed at the start [rad/s] */
 	double psi0;						/* rotor flux at the start [Vs] */
 	double t_end, n_ref, t_ref2, n_ref2;
+	double t_off, t_on;					/* the command of the start is missing between the two times [s] */
 	int identify, sub, seed, n_out;
 	int use_par;						/* 1: par is given to the control */
 } run_t;
@@ -171,7 +172,7 @@ int simulate(const motor_t *m, const load_t *f, const supply_t *v, const double 
 		in.i_w = -in.i_u - in.i_v;
 		in.u_dc = (float)udc;
 		in.n_ref = (float)(t < r->t_ref2 ? r->n_ref : r->n_ref2);
-		in.run = 1;
+		in.run = !(t >= r->t_off && t < r->t_on);
 		in.identify = (unsigned char)r->identify;
 		im_drive_process(&d, &in);
 		if (d.state != state && changes < 40) {

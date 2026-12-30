@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Check of the control in ccode without MATLAB: the C code is compiled with gcc and runs against a simulated motor (plant.c)
+that has what a real one has and the block im_uvw_2 has not: iron that saturates, bars with skin effect, resistances that
+change with the temperature.
+
+    python3 check_drive.py                          all the parts, about 3 minutes with 4 cores
+    python3 check_drive.py motors ident             only these parts
+    python3 check_drive.py random --runs 200        more runs with random values
+    python3 check_drive.py random --kinds rest,dip  only these kinds of runs
+
+Parts: files     numbers of setup_param.m against the C code and motors.py
+       pwm       mean voltage and dead time of im_pwm_simulink.c
+       motors    the six motors of motors.py, start with the nameplate only
+       ident     the same six motors, parameters measured by the drive
+       listen    speed of the rotor before the start, for speeds from -600 to 1700 r/min
+       random    motor, temperature, saturation, fan, wind, mains, sensors drawn at random
+       simulink  results/*.csv, written by run_cases.m, against the same runs here
+
+It needs numpy, scipy, gcc and the repository `library` (next to modelization-and-control, or PWR_LIBRARY=folder).
+"""
+import argparse
+import csv
+import ctypes as ct
+import os
+import re
+from multiprocessing import Pool
+
+import numpy as np
+
+import drive
+import motors
+
+FOLDER = drive.HERE.parent
+NAMES = list(motors.CATALOGUE)
+failed = []
+
+
+def chk(label, ok, text):
+    print('  %-78s %s  %s' % (label, text, 'OK' if ok else 'FAIL'))
+    if not ok:
+        failed.append(label)
+
+
+# ---------------------------------------------------------------------------------------------------------------- files
+def part_files():
+    print('files')
+    m = (FOLDER/'setup_param.m').read_text()
+    c = (drive.CODE/'im_drive.c').read_text()
+    h = (drive.CODE/'im_drive.h').read_text()
+    w = (drive.CODE/'im_drive_simulink.c').read_text()
+    body = c[c.index('void im_settings_default'):]
+    default = {k: float(v) for k, v in re.findall(r's->(\w+) = ([\d.]+)f?;', body[:body.index('\n}')])}
+    matlab = {k: float(v) for k, v in re.findall(r'^\s+s\.(\w+) = ([\d.]+);', m, re.M)}
+    block = h[h.index('struct im_settings_s'):h.index('} im_settings_t')]
+    struct = [x.strip() for line in re.findall(r'^\t(?:float|int)\s+([\w, ]+);', block, re.M) for x in line.split(',')]
+    chk('settings: names and order of im_settings_t, setup_param.m, wrapper', struct == list(matlab) == re.findall(r'\bs\.(\w+) = ', w)
+        and set(struct) == set(default), '%d values' % len(struct))
+    chk('settings: values of setup_param.m = im_settings_default()', all(matlab[k] == default[k] for k in struct), '')
+
+    rows = re.findall(r"^\s*(?:MOTORS = \{)?'([^']+)',\s+([\d., ]+?)(?:\};)?$", m, re.M)
+    table = {n: [float(x) for x in v.split(',')] for n, v in rows}
+    worst = 0.0
+    for n in NAMES:
+        q = motors.parameters(n)
+        mine = [q['plate'][1], q['plate'][2], q['plate'][4], q['plate'][5], q['rs'], q['rr'], 1e3*q['lm'], 1e3*q['ll'], q['j']]
+        worst = max(worst, max(abs(a/b - 1) for a, b in zip(table[n], mine)))
+    chk('motors: table of setup_param.m = motors.py', list(table) == NAMES and worst < 1e-3, 'largest difference %.1e' % worst)
+    names = re.search(r"log_drive = \{(.*?)\};", m, re.S).group(1)
+    out = re.findall(r'^\tfloat\t(\w+);', (drive.CODE/'im_drive_simulink.h').read_text(), re.M)
+    chk('log: signals of param.sim.log_drive are outputs of the wrapper', set(re.findall(r"'(\w+)'", names)) <= set(out), '')
+
+
+# ------------------------------------------------------------------------------------------------------------------ pwm
+class Gates(ct.Structure):
+    _fields_ = [('q%d' % k, ct.c_float) for k in range(1, 7)]
+
+
+def part_pwm():
+    print('pwm')
+    lib = drive.library()
+    f = lib.im_pwm_process_simulink
+    f.restype = Gates
+    f.argtypes = [ct.c_ubyte] + [ct.c_float]*6
+    n, dead, periods = 250, 6, 40
+    duty = (0.5013, 0.0371, 0.9222)
+    g = np.array([[getattr(q, 'q%d' % k) for k in range(1, 7)] for q in
+                  (f(int(k == 0), *duty, 1.0, n, dead) for k in range(2*n*periods))])
+    upper, lower = g[:, 0::2], g[:, 1::2]
+    chk('never both switches of a leg on', not np.any(upper*lower), '')
+    both_off = (1 - upper)*(1 - lower)
+    chk('dead time: twice in each period of the carrier', np.all(both_off.sum(0)[[0, 1, 2]] <= dead*(2*periods + 1))
+        and np.all(both_off.sum(0) >= dead*(2*periods - 1)), '%d steps of %d' % (dead, n))
+    # with the current out of the leg the voltage is high while the upper switch is on, with the current into it while the
+    # lower one is off: the mean of the two is the duty cycle
+    mean = 0.5*(upper.mean(0) + 1 - lower.mean(0))
+    chk('mean of the duty cycle, although a step is 0.4 %', np.max(np.abs(mean - duty)) < 2e-4,
+        'error %.1e' % np.max(np.abs(mean - duty)))
+
+
+# --------------------------------------------------------------------------------------------------------------- motors
+def start(a):
+    name, bars, identify = a
+    s, steps, r = drive.run(name, t_end=30.0 if identify else 17.0, identify=identify, bars=bars)
+    t = drive.true_values(name, bars=bars)
+    p = r['par']
+    return dict(name=name, bars=bars, state=drive.STATES[steps[-1][1]], n=s['n'][-1], n_hat=s['n_hat'][-1], angle=s['dang'][-1],
+                psi=s['psi'][-1], i=s['i'][-1], peak=r['i_peak'], done=r['identified'], u_err=p['u_err']*motors.parameters(name)['ub'],
+                ratio={k: p[k]/t[k] for k in ('rs', 'lsigma', 'rr', 'lm')})
+
+
+def table(pool, identify):
+    print('  %-18s %-8s %9s %9s %7s %7s %7s %6s | %5s %6s %5s %5s %6s' % (
+        'motor', 'rotor', 'speed', 'estimated', 'angle', 'flux', 'I/Imax', 'peak', 'rs', 'lsigma', 'rr', 'lm', 'u_err'))
+    print('  %-18s %-8s %9s %9s %7s %7s %7s %6s | %30s %6s' % ('', '', '[r/min]', '[r/min]', '[deg]', '[pu]', '[pu]', '[A]',
+                                                               'value of the drive / true value', '[V]'))
+    out = pool.map(start, [(n, b, identify) for n in NAMES for b in (False, True)], chunksize=1)
+    for x in out:
+        q = motors.parameters(x['name'])
+        print('  %-18s %-8s %9.1f %9.1f %7.1f %7.2f %7.2f %6.1f | %5.2f %6.2f %5.2f %5.2f %6.2f' % (
+            x['name'], 'bars' if x['bars'] else 'one cage', x['n'], x['n_hat'], x['angle'], x['psi'], x['i']/q['ib'], x['peak'],
+            x['ratio']['rs'], x['ratio']['lsigma'], x['ratio']['rr'], x['ratio']['lm'], x['u_err']))
+    chk('all arrive', all(x['state'] == 'CLOSED' and abs(x['n'] - 1475) < 10 for x in out), '')
+    chk('largest error of the estimated speed [r/min]', max(abs(x['n'] - x['n_hat']) for x in out) < 10,
+        '%.1f' % max(abs(x['n'] - x['n_hat']) for x in out))
+    chk('largest error of the angle of the flux [deg]', max(abs(x['angle']) for x in out) < 10,
+        '%.1f' % max(abs(x['angle']) for x in out))
+    chk('largest current [A], limit of the control 80', max(x['peak'] for x in out) < 90, '%.1f' % max(x['peak'] for x in out))
+    return out
+
+
+def part_motors(pool):
+    print('motors: start from rest with the nameplate only, true error of the inverter 6 V')
+    table(pool, False)
+
+
+def part_ident(pool):
+    print('ident: the drive measures the motor, then starts')
+    out = table(pool, True)
+    for bars, limits in ((False, dict(rs=(0.97, 1.03), lsigma=(0.95, 1.05), rr=(0.95, 1.05), lm=(0.8, 1.2))),
+                         (True, dict(rs=(0.97, 1.03), lsigma=(0.95, 1.10), rr=(0.95, 1.30), lm=(0.8, 1.2)))):
+        for k, (low, high) in limits.items():
+            v = [x['ratio'][k] for x in out if x['bars'] == bars]
+            chk('%s: %s over the true value' % ('rotor with bars' if bars else 'one cage', k), min(v) > low and max(v) < high,
+                '%.2f to %.2f' % (min(v), max(v)))
+    chk('all accepted', all(x['done'] == 1 for x in out), '')
+
+
+# --------------------------------------------------------------------------------------------------------------- listen
+def listen_once(a):
+    n0, k = a
+    g = np.random.default_rng([1000 + n0, k])
+    fan = dict(j=g.uniform(0.8, 5.0), t_brk=30.0 if n0 == 0 else 2.0, t_c=2.0, n_wind=n0 if n0 < 0 else 0.0)
+    s, _, r = drive.run(NAMES[g.integers(6)], heat=g.uniform(0.65, 1.35), ksat=g.uniform(0.15, 0.45), bars=bool(g.integers(2)),
+                        u_err=g.uniform(4, 8.5), r_on=g.uniform(0.008, 0.016), noise=g.uniform(0.2, 0.6),
+                        off=tuple(g.uniform(-0.4, 0.4, 2)), gain=g.uniform(0.99, 1.01), seed=k + 1, n0=n0,
+                        psi0=g.uniform(0, 0.15) if k % 2 else 0.0, fan=fan, t_end=0.32, udc=g.uniform(485, 590),
+                        ripple=g.uniform(0, 0.04), n_out=1)
+    j = np.flatnonzero(s['state'] == drive.LISTEN)[-1]
+    return s['n'][j], 1500*r['listen'][0], r['listen'][1], 1500*r['listen'][3]
+
+
+def part_listen(pool, runs):
+    print('listen: speed measured with a constant current before the start, %d runs for each speed' % runs)
+    print('  %7s | %-22s | %-30s | %-22s | %8s' % ('start', 'speed at the end', 'error of the measured speed', 'quality', 'turning'))
+    print('  %7s | %-22s | %-30s | %-22s | %8s' % ('[r/min]', '[r/min]', '[r/min]: median, 5 and 95 %', 'smallest, median', 'runs'))
+    speeds = (-600, -300, -150, -75, -30, 0, 30, 75, 150, 300, 600, 1000, 1475, 1700)
+    r = np.array(pool.map(listen_once, [(n, k) for n in speeds for k in range(runs)], chunksize=20)).reshape(len(speeds), runs, 4)
+    wrong = missed = false = 0
+    for n0, x in zip(speeds, r):
+        e = x[:, 1] - x[:, 0]
+        seen = x[:, 3] != 0
+        print('  %7d | %9.0f to %9.0f | %8.1f %9.1f %9.1f | %8.2f %12.2f | %8d' % (
+            n0, x[:, 0].min(), x[:, 0].max(), np.median(e), *np.percentile(e, [5, 95]), x[:, 2].min(), np.median(x[:, 2]), seen.sum()))
+        if abs(n0) >= 150:
+            missed += np.sum(~seen)
+            wrong += np.sum(x[seen, 3]*n0 < 0)
+        if n0 == 0:
+            false = seen.sum()
+    chk('from 150 r/min on: rotor not seen, or seen with the wrong direction', missed + wrong == 0, '%d and %d' % (missed, wrong))
+    chk('rotor at rest taken as turning (then the drive only brakes longer)', false <= 0.03*runs, '%d of %d' % (false, runs))
+
+
+# --------------------------------------------------------------------------------------------------------------- random
+KINDS = {'rest': 'start from rest', 'wind': 'fan turned backwards by the wind, 50 to 400 r/min',
+         'coast': 'fan that turns forwards, 60 to 1475 r/min', 'dip': 'mains missing for 10 ms to 3 s at rated speed',
+         'restart': 'stop and new start after 10 ms to 4 s'}
+
+
+def case(kind, k, known):
+    g = np.random.default_rng([list(KINDS).index(kind) + 1, k])
+    a = dict(name=NAMES[g.integers(6)], heat=g.uniform(0.7, 1.35), ksat=g.uniform(0.15, 0.45), nsat=g.uniform(5, 9),
+             bars=bool(g.integers(2)), udc=g.uniform(485, 590), ripple=g.uniform(0, 0.04), u_err=g.uniform(4, 8.5),
+             r_on=g.uniform(0.008, 0.016), noise=g.uniform(0.1, 0.5), off=tuple(g.uniform(-0.4, 0.4, 2)),
+             gain=g.uniform(0.99, 1.01), seed=k + 1, t_end=22.0)
+    fan = dict(j=g.uniform(0.8, 5.0), t_brk=g.uniform(2, 56))
+    fan['t_c'] = min(fan['t_brk'], g.uniform(1, 4))
+    if kind == 'wind':
+        a['n0'] = fan['n_wind'] = -g.uniform(50, 400)
+    elif kind == 'coast':
+        a['n0'] = g.uniform(60, 1475)
+        a['psi0'] = g.uniform(0, 0.2)*g.integers(2)
+    elif kind == 'dip':
+        a.update(dip=(14.0, 14.0 + 10**g.uniform(-2, 0.5), 200.0), t_end=30.0)
+    elif kind == 'restart':
+        a.update(stop=(14.0, 14.0 + 10**g.uniform(-2, 0.6)), t_end=30.0)
+    a['fan'] = fan
+    cold = g.uniform(0.65, 1.0)
+    missing = 0
+    if known:                                   # measured before, with the motor at another temperature
+        b = dict(a, t_end=13.5, identify=True, heat=cold, n0=0.0, psi0=0.0, dip=None, stop=None, fan=dict(fan, n_wind=0.0))
+        r = drive.run(**b)[2]
+        a['par'] = r['par'] if r['identified'] == 1 else None
+        missing = int(r['identified'] != 1)
+    return a, missing
+
+
+def random_run(x):
+    kind, k, known = x
+    a, missing = case(kind, k, known)
+    s, steps, r = drive.run(**a)
+    states = [drive.STATES[c] for _, c in steps]
+    arrived = states[-1] == 'CLOSED' and abs(s['n'][-1] - s['n_hat'][-1]) < 30 and s['n'][-1] > 1250
+    first = states.count('PAUSE') <= (kind == 'dip')
+    return arrived, arrived and first, r['i_peak'], np.abs(s['dang'][-200:]).max() if arrived else 0.0, \
+        abs(s['n'][-1] - s['n_hat'][-1]) if arrived else 0.0, missing, k
+
+
+def part_random(pool, runs, kinds):
+    print('random: %d runs of each kind. Six motors, resistances 0.7 to 1.35 times those of the catalogue, saturation, one cage or'
+          % runs)
+    print('  bars, DC link 485 to 590 V, true error of the inverter 4 to 8.5 V (6 V in the control), noise, offset and gain of the')
+    print('  sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm')
+    print('  %-10s %-52s | %8s %9s %8s %8s %8s' % ('parameters', 'run', 'arrived', 'at the', 'largest', 'angle of', 'speed'))
+    print('  %-10s %-52s | %8s %9s %8s %8s %8s' % ('', '', '', 'first try', 'cur. [A]', 'flux [d]', '[r/min]'))
+    for known in (False, True):
+        for kind in kinds:
+            r = pool.map(random_run, [(kind, k, known) for k in range(runs)], chunksize=4)
+            n, first = sum(x[0] for x in r), sum(x[1] for x in r)
+            print('  %-10s %-52s | %4d/%3d %5d/%3d %8.0f %8.1f %8.1f%s' % (
+                'measured' if known else 'nameplate', KINDS[kind], n, runs, first, runs, max(x[2] for x in r), max(x[3] for x in r),
+                max(x[4] for x in r), '   (%d not measured: nameplate)' % sum(x[5] for x in r) if any(x[5] for x in r) else ''))
+            chk('%s, %s: all arrive' % (kind, 'measured' if known else 'nameplate'), n == runs,
+                '' if n == runs else 'not: k = ' + ', '.join(str(x[6]) for x in r if not x[0]))
+
+
+# ------------------------------------------------------------------------------------------------------------- simulink
+SIMULINK = {'rest': dict(t_end=15.0), 'identify': dict(t_end=27.0, identify=True),
+            'wind': dict(t_end=18.0, n0=-300.0, fan=dict(j=2.0, t_brk=7.0, t_c=2.0, n_wind=-300.0)), 'coast': dict(t_end=8.0, n0=900.0),
+            'slow_down': dict(t_end=10.0, n0=1400.0, change=(2.5, 750.0))}
+
+
+def changes(t, state):
+    k = np.r_[0, np.flatnonzero(np.diff(state)) + 1]
+    return [(drive.STATES[int(state[j])], t[j]) for j in k]
+
+
+def part_simulink():
+    folder = FOLDER/'results'
+    files = [k for k in SIMULINK if (folder/(k + '.csv')).exists()]
+    print('simulink: switched inverter, rectifier, blocks of the library (results/*.csv) against the mean inverter here,')
+    print('  same motor (ABB M3BP IE3, one cage, no saturation), stiff DC link of 540 V')
+    if not files:
+        print('  no results/*.csv: run run_cases.m')
+        return
+    print('  %-10s | %-26s | %-19s | %-19s | %s' % ('case', 'difference of the speed', 'closed loop from', 'at the end', 'largest'))
+    print('  %-10s | %12s %13s | %9s %9s | %9s %9s | %9s' % ('', 'mean [r/min]', 'max [r/min]', 'Sim. [s]', 'here [s]', 'Sim.', 'here',
+                                                            'cur. [A]'))
+    for name in files:
+        with open(folder/(name + '.csv'), newline='') as f:
+            rows = list(csv.reader(f))
+        x = dict(zip(rows[0], np.array(rows[1:], float).T))
+        kw = dict(SIMULINK[name], bars=False, ksat=0.0, u_err=6.48,
+                  inverter=(125e-6, 80.0, 130.0, 6.48, 0.012, 1.5, 900.0))
+        s, _, _ = drive.run('ABB M3BP IE3', **kw)
+        closed = [[t for c, t in changes(y['t'], y['state']) if c == 'CLOSED'][0] for y in (x, s)]
+        # after the start the two runs are compared at the same time from the closing of the loop
+        t = x['t'][(x['t'] < closed[0])]
+        d = np.abs(np.interp(t, x['t'], x['n']) - np.interp(t, s['t'], s['n']))
+        t = np.arange(0, min(x['t'][-1] - closed[0], s['t'][-1] - closed[1]), 0.02)
+        d = np.r_[d[t.size*0:], np.abs(np.interp(t + closed[0], x['t'], x['n']) - np.interp(t + closed[1], s['t'], s['n']))]
+        print('  %-10s | %12.1f %13.1f | %9.2f %9.2f | %9.1f %9.1f | %9.1f' % (
+            name, d.mean(), d.max(), *closed, x['n'][-1], s['n'][-1], x['i'].max()))
+        chk('%s: same speed' % name, d.mean() < 15 and abs(x['n'][-1] - s['n'][-1]) < 10, '')
+
+
+if __name__ == '__main__':
+    parts = 'files pwm motors ident listen random simulink'.split()
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('parts', nargs='*', default=parts, metavar='part', help=', '.join(parts))
+    p.add_argument('--runs', type=int, default=60)
+    p.add_argument('--kinds', default=','.join(KINDS))
+    a = p.parse_args()
+    drive.library()
+    with Pool(min(4, os.cpu_count() or 1)) as pool:
+        for part in parts:
+            if part not in a.parts:
+                continue
+            {'files': part_files, 'pwm': part_pwm, 'motors': lambda: part_motors(pool), 'ident': lambda: part_ident(pool),
+             'listen': lambda: part_listen(pool, a.runs), 'random': lambda: part_random(pool, a.runs, a.kinds.split(',')),
+             'simulink': part_simulink}[part]()
+    print('ALL CHECKS PASSED' if not failed else '%d CHECK(S) FAILED: %s' % (len(failed), '; '.join(failed)))
+    raise SystemExit(len(failed) > 0)

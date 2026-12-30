@@ -63,10 +63,11 @@ static void go_fault(IM_DRIVE *d, int fault)
 	go(d, IM_FAULT);
 }
 
-/* the flux of the rotor decays with its time constant: after twice that one, 14 % is left and does no harm */
-static void go_pause(IM_DRIVE *d)
+/* PAUSE or OFF. The flux of the rotor decays with its time constant: after twice that one, 14 % is left and does no harm at the
+ * next start; before, its voltage would push a large current into the inverter */
+static void go_without_pwm(IM_DRIVE *d, int state)
 {
-	go(d, IM_PAUSE);
+	go(d, state);
 	d->t_state = 2.0f*d->par.lm/(d->par.rr*d->base.omega);
 }
 
@@ -218,22 +219,23 @@ static void sequence(IM_DRIVE *d, const IM_DRIVE_INPUT *in)
 		go_fault(d, IM_FAULT_VOLTAGE);
 		return;
 	}
+	d->t += d->inv.ts;
 	if (!in->run) {
-		if (d->state != IM_OFF)
-			go(d, IM_OFF);
+		if (powered)
+			go_without_pwm(d, IM_OFF);
+		d->state = IM_OFF;
 		d->tries = 0;
 		return;
 	}
 	if (powered && in->u_dc < s->udc_low*udc_nom) {
-		go_pause(d);
+		go_without_pwm(d, IM_PAUSE);
 		return;
 	}
 
-	d->t += d->inv.ts;
 	switch (d->state) {
 	case IM_OFF:
 	case IM_PAUSE:
-		if ((d->state == IM_OFF || d->t >= d->t_state) && in->u_dc > s->udc_back*udc_nom)
+		if (d->t >= d->t_state && in->u_dc > s->udc_back*udc_nom)
 			go_listen(d, 0);
 		break;
 	case IM_LISTEN:
@@ -248,9 +250,10 @@ static void sequence(IM_DRIVE *d, const IM_DRIVE_INPUT *in)
 				im_drive_set_par(d, &p);
 			else
 				d->identified = -1;
-			go_pause(d);
+			go_without_pwm(d, IM_PAUSE);
 		} else if (d->ident.phase == IM_IDENT_MOVED) {
-			go_pause(d);				/* the wind turns the fan: brake and start with the values of a standard motor */
+			/* the wind turns the fan: brake, and start with the values of a standard motor */
+			go_without_pwm(d, IM_PAUSE);
 			d->identified = -1;
 		}
 		break;
@@ -259,7 +262,7 @@ static void sequence(IM_DRIVE *d, const IM_DRIVE_INPUT *in)
 			go_closed(d);
 		else if (d->t > s->t_flux) {
 			d->tries++;
-			go_pause(d);
+			go_without_pwm(d, IM_PAUSE);
 		}
 		break;
 	case IM_BRAKE:
@@ -290,7 +293,7 @@ static void sequence(IM_DRIVE *d, const IM_DRIVE_INPUT *in)
 			d->tries = 0;
 		if (d->t_lost > s->t_lost) {
 			d->tries++;
-			go_pause(d);
+			go_without_pwm(d, IM_PAUSE);
 		}
 		break;
 	default:

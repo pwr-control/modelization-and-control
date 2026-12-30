@@ -21,7 +21,7 @@
 #include <im_vec.h>
 
 enum im_state_e {
-	IM_OFF = 0,				/* inverter off */
+	IM_OFF = 0,				/* inverter off, no command to run */
 	IM_LISTEN = 1,			/* constant current: which way and how fast does the rotor turn? */
 	IM_IDENT = 2,			/* measurement of the parameters, rotor at rest */
 	IM_FLUX = 3,			/* the rotor turns forward: current along the flux until the motor is magnetized */
@@ -116,7 +116,7 @@ typedef struct im_drive_s {
 	int				tries;
 	int				identified;		/* 0: values of a standard motor, 1: measured, -1: measurement not accepted */
 	float			t;				/* time in this state [s] */
-	float			t_state;		/* length of BRAKE and of PAUSE [s] */
+	float			t_state;		/* length of BRAKE; shortest time in OFF and in PAUSE [s] */
 	float			t_lost;
 	float			w_seen;			/* speed found by LISTEN [pu], 0 at rest */
 	float			i_dc;			/* constant current in LISTEN [pu] */
