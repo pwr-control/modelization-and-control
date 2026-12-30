@@ -189,3 +189,24 @@ random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those o
   measured   stop and new start after 10 ms to 4 s                |  100/100   100/100       80      3.9     23.2
   restart, measured: all arrive                                                    OK
 ALL CHECKS PASSED
+
+$ python3 check_drive.py simulink
+simulink: results/*.csv, with switched inverter, rectifier and the blocks of the library, against the simulation of this
+  check, which has a mean inverter on a stiff DC link of 540 V: same motor (ABB M3BP IE3, one cage, no saturation).
+  The speeds are compared up to the end of the first brake, after which the noise can decide for a second one, and
+  from the closing of the loop on. The case `dip` has no counterpart here.
+             | difference of speed | loop closed at  | speed at the end | at the end      | largest | DC link
+  case       |      mean   largest |    Sim.    here |    Sim.     here | n - est.   angle |    cur. |     [V]
+  rest       |       1.9      13.5 |    3.32    3.31 |  1476.8   1474.7 |     1.4    -0.6 |    71.1 | 537-566
+  rest: closed loop at the end, errors, current, DC link, same speed               OK
+  identify   |       1.4      12.4 |   15.44   15.37 |  1476.1   1473.5 |    -0.4     0.5 |    70.2 | 537-578
+  identify: closed loop at the end, errors, current, DC link, same speed           OK
+  wind       |       2.7      13.7 |    7.54    5.16 |  1476.9   1475.5 |     1.5    -0.0 |    71.9 | 536-580
+  wind: closed loop at the end, errors, current, DC link, same speed               OK
+  coast      |       4.2      12.9 |    0.32    0.30 |  1475.3   1474.2 |     0.3     3.7 |    71.8 | 538-566
+  coast: closed loop at the end, errors, current, DC link, same speed              OK
+  dip        |                     |    4.82         |  1473.5          |     0.6     3.8 |    71.2 | 369-621
+  dip: closed loop at the end, errors, current, DC link                            OK
+  slow_down  |       3.8      23.4 |    0.32    0.31 |   747.4    747.4 |     0.6     0.9 |    70.7 | 538-566
+  slow_down: closed loop at the end, errors, current, DC link, same speed          OK
+ALL CHECKS PASSED
