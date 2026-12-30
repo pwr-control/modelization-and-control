@@ -1,0 +1,19 @@
+rest, ABB M3BP IE3 (248 s of computing for 15 s)
+  states: LISTEN 0.000, BRAKE 0.315, IMPOSED 2.315, CLOSED 3.315
+  at the end: speed 1477.2 r/min, estimated 1475.7, angle error of the flux -0.5 deg; peak current 71.9 A; DC link 520 to 590 V; fault 0
+identify, ABB M3BP IE3 (369 s of computing for 27 s)
+  states: LISTEN 0.000, IDENT 0.315, PAUSE 10.915, LISTEN 12.110, BRAKE 12.425, IMPOSED 14.425, CLOSED 15.425
+  at the end: speed 1475.8 r/min, estimated 1476.2, angle error of the flux 0.1 deg; peak current 72.0 A; DC link 520 to 590 V; fault 0
+  measured over true: rs 0.999, lsigma 0.996, rr 0.993, lm 1.011
+wind, ABB M3BP IE3 (276 s of computing for 18 s)
+  states: LISTEN 0.000, BRAKE 0.315, LISTEN 3.839, IMPOSED 4.154, CLOSED 5.154
+  at the end: speed 1476.1 r/min, estimated 1474.5, angle error of the flux -0.4 deg; peak current 72.3 A; DC link 519 to 591 V; fault 0
+coast, ABB M3BP IE3 (127 s of computing for 8 s)
+  states: LISTEN 0.000, FLUX 0.115, CLOSED 0.302
+  at the end: speed 1476.5 r/min, estimated 1476.1, angle error of the flux 3.3 deg; peak current 72.2 A; DC link 520 to 590 V; fault 0
+dip, ABB M3BP IE3 (147 s of computing for 10 s)
+  states: LISTEN 0.000, FLUX 0.115, CLOSED 0.318, PAUSE 3.597, LISTEN 4.614, FLUX 4.729, CLOSED 4.905
+  at the end: speed 1472.4 r/min, estimated 1471.4, angle error of the flux 3.3 deg; peak current 72.8 A; DC link 368 to 710 V; fault 0
+slow_down, ABB M3BP IE3 (151 s of computing for 10 s)
+  states: LISTEN 0.000, FLUX 0.115, CLOSED 0.318
+  at the end: speed 747.4 r/min, estimated 748.2, angle error of the flux 1.6 deg; peak current 71.7 A; DC link 522 to 589 V; fault 0

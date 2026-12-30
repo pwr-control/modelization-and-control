@@ -1,0 +1,212 @@
+$ python3 check_drive.py files pwm motors sizes connection ident warm
+files
+  settings: names and order of im_settings_t, setup_param.m, wrapper             31 values  OK
+  settings: values of setup_param.m = im_settings_default()                        OK
+  motors: table of setup_param.m = motors.py                                     largest difference 5.7e-04  OK
+  log: signals of param.sim.log_drive are outputs of the wrapper                   OK
+pwm
+  125 steps in half a period: never both switches of a leg on                      OK
+  dead time: twice in each period of the carrier                                 3 steps  OK
+  mean of the duty cycle, although a step is 0.8 %                               error 7.5e-05  OK
+  250 steps in half a period: never both switches of a leg on                      OK
+  dead time: twice in each period of the carrier                                 6 steps  OK
+  mean of the duty cycle, although a step is 0.4 %                               error 1.5e-04  OK
+motors: start from rest with the nameplate only, true error of the inverter 6 V
+  motor              rotor        speed estimated   angle    flux  I/Imax   peak |    rs lsigma    rr    lm  u_err
+                                [r/min]   [r/min]   [deg]    [pu]    [pu]    [A] | value of the drive / true value    [V]
+  ABB M3BP IE2       one cage    1475.6    1474.5     0.1    0.75    1.01   70.8 |  0.99   1.03  1.05  0.88   6.00
+  ABB M3BP IE2       bars        1474.1    1475.0    -3.0    0.77    1.00   70.4 |  0.99   1.03  0.99  0.85   6.00
+  ABB M3BP IE3       one cage    1475.4    1475.0     0.6    0.76    1.00   71.7 |  0.99   1.03  1.05  0.91   6.00
+  ABB M3BP IE3       bars        1474.2    1474.6    -2.6    0.78    0.99   71.2 |  0.99   1.02  0.99  0.88   6.00
+  WEG W22 IE2        one cage    1472.9    1474.8    -0.1    0.80    0.98   69.6 |  0.99   1.03  0.97  1.05   6.00
+  WEG W22 IE2        bars        1471.3    1474.9    -2.0    0.81    0.98   69.5 |  0.99   1.03  0.92  1.03   6.00
+  WEG W22 IE3        one cage    1472.5    1474.8     0.2    0.77    0.99   69.9 |  0.99   1.03  0.94  1.08   6.00
+  WEG W22 IE3        bars        1471.3    1474.7    -1.6    0.79    0.98   69.7 |  0.99   1.03  0.90  1.05   6.00
+  WEG W22 IE4        one cage    1474.2    1474.9     0.2    0.80    0.97   73.6 |  0.99   1.03  0.98  1.01   6.00
+  WEG W22 IE4        bars        1473.2    1475.1    -1.8    0.82    0.95   73.1 |  0.99   1.02  0.92  0.98   6.00
+  Cantoni 3SIE IE3   one cage    1472.9    1475.1     0.2    0.81    0.97   70.9 |  0.99   1.03  0.94  1.02   6.00
+  Cantoni 3SIE IE3   bars        1471.7    1475.1    -1.5    0.83    0.96   70.6 |  0.99   1.03  0.90  1.00   6.00
+  all arrive                                                                       OK
+  largest error of the estimated speed [r/min]                                   3.5  OK
+  largest error of the angle of the flux [deg]                                   3.0  OK
+  largest current [A], limit of the control 80                                   73.6  OK
+  the same motors wound for 460 V, 60 Hz, from rest and from 1000 r/min: 1775 r/min 1771 to 1774, angle error up to 3.6 deg, peak current up to 1.25 pu  OK
+sizes: other motors, true leakage 0.16 and 0.26 pu, 60 and 40 % of the losses in the stator; each at rest, against the wind,
+  with the fan already turning, and with the measurement of the motor
+  motor            | arrived |  speed error [%]  angle [deg] peak [pu]
+  4 kW, 4 poles    |   8/  8 |   -0.17 to  0.36          7.5      1.24
+  7.5 kW, 4 poles  |   8/  8 |   -0.38 to  0.25          4.3      1.24
+  11 kW, 2 poles   |   8/  8 |   -0.39 to  0.16          4.0      1.24
+  15 kW, 4 poles   |   8/  8 |   -0.32 to  0.23          3.8      1.24
+  15 kW, 8 poles   |   8/  8 |   -0.27 to  0.34          4.7      1.24
+  22 kW, 2 poles   |   8/  8 |   -0.33 to  0.13          3.6      1.23
+  22 kW, 6 poles   |   8/  8 |   -0.27 to  0.25          3.8      1.24
+  30 kW, 4 poles   |   8/  8 |   -0.29 to  0.14          3.0      1.06
+  all arrive                                                                     64 of 64  OK
+  largest errors of speed [%] and angle [deg]                                    0.39, 7.5  OK
+connection: the motor is not connected as the nameplate says; rotor at rest, turned backwards by the wind and braked first, or
+  already turning forwards: then the leakage inductance is not measured, only a missing wire is seen
+                         |   before the start | leakage inductance   | stop with the fault 13
+  as on the nameplate    |            0 r/min |  0.158 to  0.296 pu |  0 of 24
+  as on the nameplate    |         -300 r/min |  0.149 to  0.302 pu |  0 of 24
+  as on the nameplate    |          900 r/min |  0.000 to  0.000 pu |  0 of 24
+  delta instead of star  |            0 r/min |  0.045 to  0.104 pu | 24 of 24, after 0.32 to 0.32 s
+  delta instead of star  |         -300 r/min |  0.058 to  0.113 pu | 24 of 24, after 4.18 to 22.08 s
+  star instead of delta  |            0 r/min |  0.464 to  0.962 pu | 24 of 24, after 0.32 to 0.32 s
+  star instead of delta  |         -300 r/min |  0.386 to  0.952 pu | 24 of 24, after 3.90 to 6.35 s
+  wire 1 missing         |            0 r/min |  0.000 to  0.000 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 1 missing         |         -300 r/min |  0.000 to  0.000 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 1 missing         |          900 r/min |  0.000 to  0.000 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 2 missing         |            0 r/min | -0.746 to -0.563 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 2 missing         |         -300 r/min | -0.688 to -0.477 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 2 missing         |          900 r/min | -0.717 to -0.510 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 3 missing         |            0 r/min | -0.769 to  0.000 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 3 missing         |         -300 r/min | -0.719 to -0.512 pu | 24 of 24, after 0.32 to 0.32 s
+  wire 3 missing         |          900 r/min | -0.744 to -0.537 pu | 24 of 24, after 0.32 to 0.32 s
+  the right motors, leakage inductance measured over the true one: 0.99 to 1.09 at rest, 0.85 to 1.23 after the brake
+  never if the motor is connected as it must be                                  72 of 72  OK
+  always if it is not                                                            312 of 312  OK
+ident: the drive measures the motor, then starts
+  motor              rotor        speed estimated   angle    flux  I/Imax   peak |    rs lsigma    rr    lm  u_err
+                                [r/min]   [r/min]   [deg]    [pu]    [pu]    [A] | value of the drive / true value    [V]
+  ABB M3BP IE2       one cage    1473.3    1474.9     1.1    0.76    1.00   71.1 |  0.99   0.98  0.98  0.85   6.03
+  ABB M3BP IE2       bars        1479.8    1474.7    -3.5    0.77    1.02   70.2 |  0.99   1.04  1.17  0.85   6.03
+  ABB M3BP IE3       one cage    1474.1    1475.0     1.2    0.76    0.99   71.9 |  0.99   0.99  1.00  0.93   6.03
+  ABB M3BP IE3       bars        1478.9    1474.7    -2.8    0.78    1.01   71.0 |  0.99   1.03  1.18  0.93   6.03
+  WEG W22 IE2        one cage    1473.4    1474.8     0.8    0.80    0.99   69.8 |  0.99   0.99  0.99  0.94   6.03
+  WEG W22 IE2        bars        1478.3    1475.1    -1.7    0.81    0.99   69.5 |  0.99   1.03  1.09  0.94   6.03
+  WEG W22 IE3        one cage    1474.1    1475.0     0.7    0.77    0.99   70.1 |  0.99   0.99  1.00  1.05   6.02
+  WEG W22 IE3        bars        1476.8    1475.0    -1.7    0.79    0.99   69.5 |  0.99   1.02  1.07  1.08   6.02
+  WEG W22 IE4        one cage    1474.6    1475.1     0.7    0.80    0.96   73.7 |  0.99   0.99  1.01  1.01   6.02
+  WEG W22 IE4        bars        1477.0    1475.1    -1.8    0.82    0.96   73.1 |  0.99   1.02  1.11  1.08   6.02
+  Cantoni 3SIE IE3   one cage    1474.1    1475.1     0.8    0.81    0.97   70.9 |  0.99   0.99  0.99  0.99   6.02
+  Cantoni 3SIE IE3   bars        1477.2    1474.9    -1.6    0.82    0.97   70.4 |  0.99   1.02  1.09  0.99   6.02
+  all arrive                                                                       OK
+  largest error of the estimated speed [r/min]                                   5.1  OK
+  largest error of the angle of the flux [deg]                                   3.5  OK
+  largest current [A], limit of the control 80                                   73.7  OK
+  one cage: rs over the true value                                               0.99 to 0.99  OK
+  one cage: lsigma over the true value                                           0.98 to 0.99  OK
+  one cage: rr over the true value                                               0.98 to 1.01  OK
+  one cage: lm over the true value                                               0.85 to 1.05  OK
+  rotor with bars: rs over the true value                                        0.99 to 0.99  OK
+  rotor with bars: lsigma over the true value                                    1.02 to 1.04  OK
+  rotor with bars: rr over the true value                                        1.07 to 1.18  OK
+  rotor with bars: lm over the true value                                        0.85 to 1.08  OK
+  all accepted                                                                     OK
+warm: start with the motor at 20 degC, 600 r/min; resistances 1.39 times larger (120 degC) from one sample to the next,
+  then a low speed. Six motors, one cage or bars
+  parameters     speed |     runs    speed error      angle error    largest angle
+               [r/min] |     good        [r/min] at the end [deg]      error [deg]
+  nameplate        300 |   12/ 12   -0.0 to  0.4    -0.8 to   2.2              3.0
+  nameplate, 300 r/min: holds the speed                                            OK
+  nameplate        150 |   12/ 12   -0.3 to  0.7    -1.6 to   4.4              5.3
+  nameplate, 150 r/min: holds the speed                                            OK
+  measured         300 |   12/ 12    0.1 to  0.8    -0.4 to   2.2              3.1
+  measured, 300 r/min: holds the speed                                             OK
+  measured         150 |   12/ 12    0.0 to  0.7    -0.7 to   4.5              5.3
+  measured, 150 r/min: holds the speed                                             OK
+ALL CHECKS PASSED
+
+$ python3 check_drive.py listen --runs 100
+listen: speed measured with a constant current before the start, 100 runs for each speed
+    start | speed at the end       | error of the measured speed    | quality                |  turning
+  [r/min] | [r/min]                | [r/min]: median, 5 and 95 %    | smallest, median       |     runs
+     -600 |      -599 to      -592 |      3.1      -3.9      13.8 |     0.84         0.98 |      100
+     -300 |      -297 to      -264 |     -6.4     -18.0       0.2 |     0.75         0.97 |      100
+     -150 |      -144 to       -66 |    -13.4     -38.7      -4.1 |     0.67         0.96 |      100
+      -75 |       -59 to        34 |    -53.2     -82.6     -21.3 |     0.50         0.91 |       88
+      -30 |       -16 to        15 |    -53.1    -136.2       1.7 |     0.05         0.64 |       33
+        0 |        -0 to         0 |      0.6   -4217.2    5818.2 |     0.00         0.42 |        0
+       30 |       -14 to        16 |     52.2       0.3     145.9 |     0.04         0.79 |       44
+       75 |       -35 to        58 |     52.8      18.0      83.6 |     0.54         0.91 |       84
+      150 |        -8 to       140 |     15.5       6.0      59.0 |     0.76         0.95 |      100
+      300 |       246 to       292 |     10.4       3.9      24.1 |     0.81         0.97 |      100
+      600 |       528 to       594 |      1.7      -7.5      15.4 |     0.83         0.99 |      100
+     1000 |       869 to       986 |      2.2     -10.2      27.5 |     0.80         0.99 |      100
+     1475 |      1177 to      1446 |      3.6     -14.7      38.1 |     0.74         0.99 |      100
+     1700 |      1497 to      1662 |      6.6     -16.8      56.1 |     0.87         0.99 |      100
+  from 150 r/min on: rotor not seen, or seen with the wrong direction            0 and 0  OK
+  rotor at rest taken as turning (then the drive only brakes longer)             0 of 100  OK
+ALL CHECKS PASSED
+
+$ python3 check_drive.py random --runs 100 --kinds rest
+random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those of the catalogue, saturation, one cage or
+  bars, DC link 485 to 590 V, true error of the inverter 4 to 8.5 V (6 V in the control), noise, offset and gain of the
+  sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm
+  parameters run                                                  |  arrived    at the  largest angle of    speed
+                                                                  |          first try cur. [A] flux [d]  [r/min]
+  nameplate  start from rest                                      |  100/100   100/100       77      5.3     19.3
+  rest, nameplate: all arrive                                                      OK
+  measured   start from rest                                      |  100/100   100/100       77      5.1     20.9
+  rest, measured: all arrive                                                       OK
+ALL CHECKS PASSED
+
+$ python3 check_drive.py random --runs 100 --kinds wind
+random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those of the catalogue, saturation, one cage or
+  bars, DC link 485 to 590 V, true error of the inverter 4 to 8.5 V (6 V in the control), noise, offset and gain of the
+  sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm
+  parameters run                                                  |  arrived    at the  largest angle of    speed
+                                                                  |          first try cur. [A] flux [d]  [r/min]
+  nameplate  fan turned backwards by the wind, 50 to 400 r/min    |  100/100   100/100       79      7.4     20.5
+  wind, nameplate: all arrive                                                      OK
+  measured   fan turned backwards by the wind, 50 to 400 r/min    |  100/100   100/100       79      7.0     19.9
+  wind, measured: all arrive                                                       OK
+ALL CHECKS PASSED
+
+$ python3 check_drive.py random --runs 100 --kinds coast
+random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those of the catalogue, saturation, one cage or
+  bars, DC link 485 to 590 V, true error of the inverter 4 to 8.5 V (6 V in the control), noise, offset and gain of the
+  sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm
+  parameters run                                                  |  arrived    at the  largest angle of    speed
+                                                                  |          first try cur. [A] flux [d]  [r/min]
+  nameplate  fan that turns forwards, 60 to 1475 r/min            |  100/100   100/100       83      9.1     17.7
+  coast, nameplate: all arrive                                                     OK
+  measured   fan that turns forwards, 60 to 1475 r/min            |  100/100   100/100       84      5.4     23.4   (1 not measured: nameplate)
+  coast, measured: all arrive                                                      OK
+ALL CHECKS PASSED
+
+$ python3 check_drive.py random --runs 100 --kinds dip
+random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those of the catalogue, saturation, one cage or
+  bars, DC link 485 to 590 V, true error of the inverter 4 to 8.5 V (6 V in the control), noise, offset and gain of the
+  sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm
+  parameters run                                                  |  arrived    at the  largest angle of    speed
+                                                                  |          first try cur. [A] flux [d]  [r/min]
+  nameplate  mains missing for 10 ms to 3 s at rated speed        |  100/100   100/100       80      5.6     18.2
+  dip, nameplate: all arrive                                                       OK
+  measured   mains missing for 10 ms to 3 s at rated speed        |  100/100   100/100       80      6.2     24.1
+  dip, measured: all arrive                                                        OK
+ALL CHECKS PASSED
+
+$ python3 check_drive.py random --runs 100 --kinds restart
+random: 100 runs of each kind. Six motors, resistances 0.7 to 1.35 times those of the catalogue, saturation, one cage or
+  bars, DC link 485 to 590 V, true error of the inverter 4 to 8.5 V (6 V in the control), noise, offset and gain of the
+  sensors, inertia of the fan 0.8 to 5 kg m2, breakaway torque 2 to 56 Nm
+  parameters run                                                  |  arrived    at the  largest angle of    speed
+                                                                  |          first try cur. [A] flux [d]  [r/min]
+  nameplate  stop and new start after 10 ms to 4 s                |  100/100   100/100       80      4.1     19.0
+  restart, nameplate: all arrive                                                   OK
+  measured   stop and new start after 10 ms to 4 s                |  100/100   100/100       80      3.9     23.2
+  restart, measured: all arrive                                                    OK
+ALL CHECKS PASSED
+
+$ python3 check_drive.py simulink
+simulink: results/*.csv, with switched inverter, rectifier and the blocks of the library, against the simulation of this
+  check, which has a mean inverter on a stiff DC link of 540 V: same motor (ABB M3BP IE3, one cage, no saturation).
+  The speeds are compared up to the end of the first brake, after which the noise can decide for a second one, and
+  from the closing of the loop on. The case `dip` has no counterpart here.
+             | difference of speed | loop closed at  | speed at the end | at the end      | largest | DC link
+  case       |      mean   largest |    Sim.    here |    Sim.     here | n - est.   angle |    cur. |     [V]
+  rest       |       1.4       8.0 |    3.32    3.31 |  1477.2   1474.7 |     1.5    -0.5 |    71.3 | 560-575
+  rest: closed loop at the end, errors, current, DC link, same speed               OK
+  identify   |       1.4       6.7 |   15.44   15.37 |  1475.8   1473.5 |    -0.4     0.1 |    70.2 | 560-578
+  identify: closed loop at the end, errors, current, DC link, same speed           OK
+  wind       |       1.5       9.7 |    5.16    5.16 |  1476.1   1475.5 |     1.6    -0.4 |    71.9 | 559-579
+  wind: closed loop at the end, errors, current, DC link, same speed               OK
+  coast      |       3.5       7.2 |    0.32    0.30 |  1476.5   1474.2 |     0.4     3.3 |    71.8 | 560-570
+  coast: closed loop at the end, errors, current, DC link, same speed              OK
+  dip        |                     |    4.92         |  1472.4          |     1.0     3.3 |    71.1 | 370-710
+  dip: closed loop at the end, errors, current, DC link                            OK
+  slow_down  |       3.9      30.8 |    0.32    0.31 |   747.4    747.4 |    -0.8     1.6 |    70.9 | 559-570
+  slow_down: closed loop at the end, errors, current, DC link, same speed          OK
+ALL CHECKS PASSED
