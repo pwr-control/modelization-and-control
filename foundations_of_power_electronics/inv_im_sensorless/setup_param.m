@@ -73,6 +73,7 @@ function param = setup_param(case_name, motor_name)
     param.grid.f = 50;                                  % [Hz]
     param.grid.R = 20e-3;                               % [Ohm] mains and rectifier, two phases in series
     param.grid.L = 0.3e-3;                              % [H]
+    param.grid.Vf = 1.6;                                % [V] two diodes in series, their resistance is in param.grid.R
     param.grid.dip_from = 1e3;                          % [s] the mains fails from here
     param.grid.dip_to = 1e3;                            % [s] to here
     param.dclink.C = 1e-3;                              % [F]

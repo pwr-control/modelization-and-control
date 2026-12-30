@@ -103,7 +103,8 @@ function grid_and_dclink(sys)
         'Orientation', 'down');
     r = put(library_block('fl_lib', 'Resistor'), sys, 'R mains', row(470, plus, 40, 20), 'R', 'param.grid.R');
     l = put(library_block('fl_lib', 'Inductor'), sys, 'L mains', row(550, plus, 40, 20), 'l', 'param.grid.L');
-    d = put(library_block('fl_lib', 'Diode'), sys, 'diodes', row(630, plus, 40, 20));
+    d = put(library_block('fl_lib', 'Diode'), sys, 'diodes', row(630, plus, 40, 20), 'Vf', 'param.grid.Vf', ...
+        'Ron', '1e-3');                                 % the default of the block, 0.3 Ohm, is too much here
     c = put(library_block('fl_lib', 'Capacitor'), sys, 'C dclink', [730 140 770 180], 'Orientation', 'down', ...
         'c', 'param.dclink.C');
     start_at(c, 'vc', 'param.dclink.u_0');
