@@ -7,6 +7,8 @@
 #define T_RAMP_LISTEN		0.005f		/* [s] rise of the constant current */
 #define T_RAMP_FLUX			0.02f		/* [s] from the constant current to the current along the flux */
 #define T_MEASURE_RS		0.25f		/* [s] at the end of the brake */
+#define LEAKAGE_MIN			0.125f		/* [pu] standard motors have 0.15 to 0.30; star instead of delta makes it 3 times as */
+#define LEAKAGE_MAX			0.375f		/* large, delta instead of star a third: no motor passes in both connections */
 
 void im_settings_default(IM_SETTINGS *s)
 {
@@ -82,7 +84,7 @@ static void go_listen(IM_DRIVE *d, int after_brake)
 		d->i_int = im_vec(0.0f, 0.0f);
 		d->brakes = 0;
 	}
-	im_listen_start(&d->listen);
+	im_listen_start(&d->listen, after_brake ? d->set.i_brake : 0.0f);
 	go(d, IM_LISTEN);
 }
 
@@ -105,7 +107,7 @@ void im_drive_init(IM_DRIVE *d, const IM_NAMEPLATE *plate, const IM_INVERTER *in
 		im_settings_default(&d->set);
 	d->state = IM_OFF;
 	d->tries = d->identified = d->n_sum = d->pwm_on = d->brakes = 0;
-	d->t = d->t_state = d->t_lost = d->w_seen = d->i_dc = d->u_sum = d->w_ref = d->angle = d->w_imposed = 0.0f;
+	d->t = d->t_state = d->t_lost = d->w_seen = d->i_dc = d->leakage = d->u_sum = d->w_ref = d->angle = d->w_imposed = 0.0f;
 	d->w_int = d->psi_int = d->psi_ref = d->u_lim = d->n_hat = d->torque_hat = 0.0f;
 	d->i_ref = d->i_old = d->i_int = d->i = d->u1 = d->u2 = zero;
 	d->duty[0] = d->duty[1] = d->duty[2] = 0.5f;
@@ -179,6 +181,16 @@ static void after_listen(IM_DRIVE *d, int identify)
 	IM_VEC psi;
 
 	d->w_seen = w;
+	/* is it the motor of the nameplate, with its three wires? */
+	d->leakage = turns ? 0.0f : im_listen_leakage(l, d->par.rs + d->par.rr);
+	if (im_abs(im_sub(im_listen_current(l), d->i_ref)) > 0.3f*d->i_dc || (!turns && (d->leakage < LEAKAGE_MIN || d->leakage > LEAKAGE_MAX))) {
+		go_fault(d, IM_FAULT_MOTOR);
+		return;
+	}
+	if (!turns && d->identified != 1) {
+		d->par.lsigma = d->leakage;
+		im_obsv_par(&d->obsv, &d->par);
+	}
 	if (w > d->set.w_switch) {
 		measured_rs(d, l->steady.x/d->i_dc);
 		/* d(psi)/dt = induced = rr*i - (alpha - j*w)*psi */
@@ -239,7 +251,7 @@ static void sequence(IM_DRIVE *d, const IM_DRIVE_INPUT *in)
 			go_listen(d, 0);
 		break;
 	case IM_LISTEN:
-		if (im_listen_process(&d->listen, d->u2))
+		if (im_listen_process(&d->listen, d->u2, d->i))
 			after_listen(d, in->identify && d->identified == 0);
 		break;
 	case IM_IDENT:

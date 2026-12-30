@@ -19,6 +19,7 @@ typedef struct {
 	double rs, lls, r1, l1, r2, l2;		/* ohm, H: stator, cage 1, cage 2 */
 	double lm, ksat, nsat, psi0;		/* H at the flux psi0 [Vs] of the air gap; share ksat of the current by saturation */
 	double pp;
+	double wire_a, wire_b, wire_c;		/* ohm in series with each phase: 0, or 100 for a wire that is not connected */
 } motor_t;
 
 typedef struct {
@@ -89,13 +90,14 @@ static double fan_torque(const load_t *f, double w)
 		+ sqrt(2*exp(1.0))*(f->t_brk - f->t_c)*exp(-x*x)*x + f->t_c*tanh(w/(f->w_brk/10));
 }
 
-static cplx square_waves(cplx i, double v, double zero)
+/* voltage lost between the inverter and the motor: square waves of the transistors, wires */
+static cplx lost(const motor_t *m, cplx i, double v, double zero)
 {
-	double a = creal(i), b = -0.5*creal(i) + 0.5*sqrt(3.0)*cimag(i), c = -a - b;
-	a = fmin(fmax(a/zero, -1), 1);
-	b = fmin(fmax(b/zero, -1), 1);
-	c = fmin(fmax(c/zero, -1), 1);
-	return v*((2*a - b - c)/3 + I*(b - c)/sqrt(3.0));
+	const double ia = creal(i), ib = -0.5*creal(i) + 0.5*sqrt(3.0)*cimag(i), ic = -ia - ib;
+	const double a = v*fmin(fmax(ia/zero, -1), 1) + m->wire_a*ia;
+	const double b = v*fmin(fmax(ib/zero, -1), 1) + m->wire_b*ib;
+	const double c = v*fmin(fmax(ic/zero, -1), 1) + m->wire_c*ic;
+	return (2*a - b - c)/3 + I*(b - c)/sqrt(3.0);
 }
 
 static void currents(const motor_t *m, state_t *x, int on, cplx *is, cplx *i1, cplx *i2)
@@ -115,7 +117,7 @@ static state_t deriv(const motor_t *m, const load_t *f, const supply_t *v, state
 	cplx is, i1, i2;
 
 	currents(m, x, on, &is, &i1, &i2);
-	d.ps = on ? u - square_waves(is, v->u_err, v->i_zero) - (m->rs + v->r_on)*is : 0;
+	d.ps = on ? u - lost(m, is, v->u_err, v->i_zero) - (m->rs + v->r_on)*is : 0;
 	d.p1 = -m->r1*i1 + I*x->w*x->p1;
 	d.p2 = -m->r2*i2 + I*x->w*x->p2;
 	d.w = m->pp/f->j*(1.5*m->pp*cimag(conj(x->ps)*is) - fan_torque(f, x->w/m->pp));
@@ -259,5 +261,6 @@ int simulate(const motor_t *cold, const load_t *f, const supply_t *v, const doub
 	info[85] = d.listen.quality;
 	info[86] = d.listen.steady.x;
 	info[87] = d.w_seen;
+	info[88] = d.leakage;
 	return d.fault ? -d.fault : row;
 }

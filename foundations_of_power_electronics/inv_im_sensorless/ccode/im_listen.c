@@ -9,17 +9,19 @@ void im_listen_init(IM_LISTEN_T *l, float ts, float omega_b)
 	l->omega_b = omega_b;
 	l->n_skip = (int)(IM_LISTEN_SKIP/ts + 0.5f);
 	l->n_block = (int)(IM_LISTEN_BLOCK/ts + 0.5f);
-	im_listen_start(l);
+	im_listen_start(l, 0.0f);
 }
 
-void im_listen_start(IM_LISTEN_T *l)
+void im_listen_start(IM_LISTEN_T *l, float i_first)
 {
 	const IM_VEC zero = im_vec(0.0f, 0.0f);
 
 	l->n = 0;
 	l->blocks = 0;
-	l->acc = l->old = l->ref = l->sx = l->sy = l->syx = l->steady = l->induced = zero;
+	l->acc = l->old = l->ref = l->sx = l->sy = l->syx = l->steady = l->induced = l->i_level = zero;
 	l->sxx = l->syy = 0.0f;
+	l->i_first = i_first;
+	l->u_rise = l->i_rise = l->u_level = 0.0f;
 	l->omega = l->quality = 0.0f;
 }
 
@@ -42,15 +44,43 @@ static void solve(IM_LISTEN_T *l)
 	l->induced = im_mul(im_sub(l->old, c), im_unit(0.5f*l->omega*time));
 }
 
-int im_listen_process(IM_LISTEN_T *l, IM_VEC u)
+IM_VEC im_listen_current(const IM_LISTEN_T *l)
+{
+	return im_scale(l->i_level, 1.0f/(float)(IM_LISTEN_LEVEL*l->n_block));
+}
+
+/* u = rs*i + lsigma*di/dt + e, and e of a rotor at rest follows the current as rr*i: what the voltage has more than at the
+ * constant current and more than the resistances need, has gone into the leakage inductance */
+float im_listen_leakage(const IM_LISTEN_T *l, float r)
+{
+	const float n = (float)l->n_skip;
+	const float u = l->u_level/(float)(IM_LISTEN_LEVEL*l->n_block);
+	const float i = im_listen_current(l).x;
+	const float di = i - l->i_first;
+
+	if (fabsf(di) < 0.1f)
+		return 0.0f;
+	if (l->i_first == 0.0f)		/* the constant voltage and current give the resistances */
+		r = u/i;
+	return ((l->u_rise - n*u) - r*(l->i_rise - n*i))*(IM_LISTEN_SKIP/n)*l->omega_b/di;
+}
+
+int im_listen_process(IM_LISTEN_T *l, IM_VEC u, IM_VEC i)
 {
 	IM_VEC y;
 
 	if (l->blocks >= IM_LISTEN_BLOCKS)
 		return 1;
-	if (++l->n <= l->n_skip)
+	if (++l->n <= l->n_skip) {
+		l->u_rise += u.x;
+		l->i_rise += i.x;
 		return 0;
+	}
 	l->acc = im_add(l->acc, u);
+	if (l->blocks < IM_LISTEN_LEVEL) {
+		l->u_level += u.x;
+		l->i_level = im_add(l->i_level, i);
+	}
 	if (l->n < l->n_skip + l->n_block)
 		return 0;
 

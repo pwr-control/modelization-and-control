@@ -54,26 +54,30 @@ from the catalogue data (`check/motors.py`, with the links). They are quite diff
 
 For this reason the control does not use a fixed set of parameters. Two ways:
 
-- **nameplate only**: resistance of the rotor and magnetizing inductance from the rated point, a typical leakage of 0.20 pu;
-  the resistance of the stator is measured at every start;
+- **nameplate only**: resistance of the rotor and magnetizing inductance from the rated point; the resistance of the stator is
+  measured at every start, the leakage inductance (typically 0.20 pu) at every start with the rotor at rest;
 - **measured** (`param.ctrl.identify = 1`): at the first start with the fan at rest the drive measures in 11 s, without torque,
   resistances, leakage, magnetizing curve and voltage error of the inverter (`ccode/im_ident.h`).
 
 The settings of the control are in per unit and do not change with the motor: with the nameplate only it also starts motors of
 4 to 30 kW with 2 to 8 poles (part `sizes` of `check/check_drive.py`; usual nameplates, not of a catalogue).
 
+A motor in star instead of delta has 3 times the leakage inductance, in delta instead of star a third: the drive refuses it with the
+fault 13 before it turns, and the same if a wire is missing (part `connection`). Star and delta are told apart with the rotor at rest
+or stopped by the brake, not when the drive takes over a fan that already turns forwards; a missing wire is seen in any case.
+
 ## What the drive does
 
 | State | What it does | Goes on when |
 |---|---|---|
-| 1 `LISTEN` | constant current: the voltage of the current regulators turns with the rotor, whatever the motor is. It gives speed, direction, flux and resistance of the stator (`ccode/im_listen.h`) | after 0.1 to 0.3 s |
+| 1 `LISTEN` | constant current: the voltage of the current regulators turns with the rotor, whatever the motor is. It gives speed, direction, flux and resistance of the stator, at rest also the leakage inductance (`ccode/im_listen.h`) | after 0.1 to 0.3 s |
 | 2 `IDENT` | measures the motor, only if asked and with the rotor at rest | 10.6 s |
 | 3 `FLUX` | rotor that turns forwards: current along the flux until the motor is magnetized | flux at 90 % |
 | 4 `BRAKE` | rotor at rest, slow or backwards: constant current; at the end the resistance of the stator is measured. If the rotor was turning, `LISTEN` checks that it has stopped | 2 s and more |
 | 5 `IMPOSED` | current that turns with an imposed frequency, up to 10 % of the rated speed | 1 s |
 | 6 `CLOSED` | closed loop: speed, flux, currents in the frame of the flux estimated by `bemf_obsv` of the library | |
 | 7 `PAUSE` | inverter off until the flux has decayed: after a loss of the mains or of the flux; then again `LISTEN` | about 1 s |
-| 8 `FAULT` | overcurrent, overvoltage, nameplate that makes no sense, too many attempts | reset |
+| 8 `FAULT` | overcurrent, overvoltage, nameplate that makes no sense, motor that does not match the nameplate or is not well connected, too many attempts | reset |
 
 Observer: `bemf_obsv` of the library, unchanged. It works on the inverse-gamma circuit (all the leakage in the stator), the
 amplitude of the flux comes at every step from a scalar current model with saturation, the slip is subtracted outside.

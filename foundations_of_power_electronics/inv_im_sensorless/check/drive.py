@@ -23,7 +23,7 @@ D = ct.c_double
 
 
 class Motor(ct.Structure):
-    _fields_ = [(k, D) for k in 'rs lls r1 l1 r2 l2 lm ksat nsat psi0 pp'.split()]
+    _fields_ = [(k, D) for k in 'rs lls r1 l1 r2 l2 lm ksat nsat psi0 pp wire_a wire_b wire_c'.split()]
 
 
 class Load(ct.Structure):
@@ -57,10 +57,10 @@ def library():
     return _lib
 
 
-def machine(q, heat=1.0, ksat=0.3, nsat=7.0, bars=True):
+def machine(q, heat=1.0, ksat=0.3, nsat=7.0, bars=True, wires=(0, 0, 0)):
     """Motor of motors.parameters() as Motor. heat: resistances at this temperature over those of the rated point.
     bars: two cages, which at a small slip are the one of the catalogue and have 2.6 times its resistance at 50 Hz (from the
-    starting torque of the catalogues), 1.03 times at 5 Hz."""
+    starting torque of the catalogues), 1.03 times at 5 Hz. wires: ohm in series with each phase."""
     rs, rr = q['rs']*heat, q['rr']*heat
     if bars:
         l0 = 0.4*q['ll']                                # leakage of the slots of the rotor, the rest goes to the stator
@@ -69,7 +69,7 @@ def machine(q, heat=1.0, ksat=0.3, nsat=7.0, bars=True):
     else:
         r1, r2, l1, l2, ls = 2*rr, 2*rr, 2*q['ll'], 2*q['ll'], q['ll']
     psi0 = q['ub']/(2*np.pi*q['plate'][3])*0.97
-    return Motor(rs, ls, r1, l1, r2, l2, q['lm'], ksat, nsat, psi0, q.get('pp', motors.POLE_PAIRS))
+    return Motor(rs, ls, r1, l1, r2, l2, q['lm'], ksat, nsat, psi0, q.get('pp', motors.POLE_PAIRS), *wires)
 
 
 def rewound(name, u, f):
@@ -123,7 +123,8 @@ INVERTER = (125e-6, 80.0, 130.0, 6.0, 0.012, 1.5, 900.0)     # ts, i_max, i_trip
 
 def run(name='ABB M3BP IE3', t_end=16.0, n0=0.0, psi0=0.0, n_ref=1475.0, change=None, identify=False, par=None, seed=1, n_out=8,
         heat=1.0, ksat=0.3, nsat=7.0, bars=True, fan=None, udc=540.0, ripple=0.02, u_err=6.0, r_on=0.012, noise=0.3,
-        off=(0.2, -0.1), gain=1.005, dip=None, stop=None, warm=None, plate=None, inverter=INVERTER, sub=4):
+        off=(0.2, -0.1), gain=1.005, dip=None, stop=None, warm=None, plate=None, inverter=INVERTER, sub=4,
+        wires=(0, 0, 0)):
     """One run. Returns the signals (dict of arrays), the list of states [(t, state)] and a summary."""
     q = motors.parameters(name) if isinstance(name, str) else name
     lib = library()
@@ -132,7 +133,7 @@ def run(name='ABB M3BP IE3', t_end=16.0, n0=0.0, psi0=0.0, n_ref=1475.0, change=
     info = (D*100)()
     p = (D*7)(*([par[k] for k in PAR] if par else (0,)*7))
     dip = dip or (1e9, 1e9, 0.0)
-    n = lib.simulate(machine(q, heat, ksat, nsat, bars), load(q['j'], **(fan or {})),
+    n = lib.simulate(machine(q, heat, ksat, nsat, bars, wires), load(q['j'], **(fan or {})),
                      Supply(udc, ripple, u_err, 1.5, r_on, noise, off[0], off[1], gain, 100/2048, *dip),
                      (D*6)(*(plate or q['plate'])), (D*7)(*inverter),
                      Run(n0*np.pi/30*q.get('pp', motors.POLE_PAIRS), psi0, t_end, n_ref, *(change or (1e9, 0.0)), *(stop or (1e9, 1e9)),
@@ -140,4 +141,4 @@ def run(name='ABB M3BP IE3', t_end=16.0, n0=0.0, psi0=0.0, n_ref=1475.0, change=
     used = n if n >= 0 else np.count_nonzero(out[:, 14])
     s = {c: out[:used, k] for k, c in enumerate(COLS)}
     steps = [(info[3 + 2*k], int(info[4 + 2*k])) for k in range(int(info[2]))]
-    return s, steps, dict(fault=-n if n < 0 else 0, identified=int(info[0]), i_peak=info[1], par=dict(zip(PAR, p)), listen=tuple(info[84:88]))
+    return s, steps, dict(fault=-n if n < 0 else 0, identified=int(info[0]), i_peak=info[1], par=dict(zip(PAR, p)), listen=tuple(info[84:88]), leakage=info[88])

@@ -36,7 +36,8 @@ enum im_fault_e {
 	IM_FAULT_NONE = 0,		/* 1 to 6: value of the nameplate that makes no sense, in the order of im_nameplate_t */
 	IM_FAULT_CURRENT = 10,	/* current above i_trip */
 	IM_FAULT_VOLTAGE = 11,	/* DC link too high */
-	IM_FAULT_START = 12		/* too many attempts */
+	IM_FAULT_START = 12,	/* too many attempts */
+	IM_FAULT_MOTOR = 13		/* not the motor of the nameplate: star instead of delta or the other way round, a wire missing */
 };
 
 /* the inverter: values of the design, the same for every motor */
@@ -120,6 +121,7 @@ typedef struct im_drive_s {
 	float			t_lost;
 	float			w_seen;			/* speed found by LISTEN [pu], 0 at rest */
 	float			i_dc;			/* constant current in LISTEN [pu] */
+	float			leakage;		/* leakage inductance seen by LISTEN with the rotor at rest [pu], 0 if not measured */
 	int				brakes;			/* times that the rotor was braked in this start */
 	float			u_sum;			/* voltage at the end of the brake */
 	int				n_sum;

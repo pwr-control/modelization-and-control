@@ -12,6 +12,7 @@ Parts: files     numbers of setup_param.m against the C code and motors.py
        pwm       mean voltage and dead time of im_pwm_simulink.c
        motors    the six motors of motors.py, start with the nameplate only; the same motors wound for 460 V, 60 Hz
        sizes     motors of 4 to 30 kW with 2 to 8 poles, same settings of the control
+       connection  star instead of delta, delta instead of star, a wire missing: the drive must stop at once with the fault 13
        ident     the same six motors, parameters measured by the drive
        warm      the motor becomes 100 K warmer after the start, then low speed: the resistance of the stator is measured
                  at the start only
@@ -84,20 +85,20 @@ def part_pwm():
     f = lib.im_pwm_process_simulink
     f.restype = Gates
     f.argtypes = [ct.c_ubyte] + [ct.c_float]*6
-    n, dead, periods = 250, 6, 40
     duty = (0.5013, 0.0371, 0.9222)
-    g = np.array([[getattr(q, 'q%d' % k) for k in range(1, 7)] for q in
-                  (f(int(k == 0), *duty, 1.0, n, dead) for k in range(2*n*periods))])
-    upper, lower = g[:, 0::2], g[:, 1::2]
-    chk('never both switches of a leg on', not np.any(upper*lower), '')
-    both_off = (1 - upper)*(1 - lower)
-    chk('dead time: twice in each period of the carrier', np.all(both_off.sum(0)[[0, 1, 2]] <= dead*(2*periods + 1))
-        and np.all(both_off.sum(0) >= dead*(2*periods - 1)), '%d steps of %d' % (dead, n))
-    # with the current out of the leg the voltage is high while the upper switch is on, with the current into it while the
-    # lower one is off: the mean of the two is the duty cycle
-    mean = 0.5*(upper.mean(0) + 1 - lower.mean(0))
-    chk('mean of the duty cycle, although a step is 0.4 %', np.max(np.abs(mean - duty)) < 2e-4,
-        'error %.1e' % np.max(np.abs(mean - duty)))
+    for n, dead, periods in ((125, 3, 80), (250, 6, 40)):       # 1 and 0.5 us
+        g = np.array([[getattr(q, 'q%d' % k) for k in range(1, 7)] for q in
+                      (f(int(k == 0), *duty, 1.0, n, dead) for k in range(2*n*periods))])
+        upper, lower = g[:, 0::2], g[:, 1::2]
+        chk('%d steps in half a period: never both switches of a leg on' % n, not np.any(upper*lower), '')
+        both_off = (1 - upper)*(1 - lower)
+        chk('dead time: twice in each period of the carrier', np.all(both_off.sum(0)[[0, 1, 2]] <= dead*(2*periods + 1))
+            and np.all(both_off.sum(0) >= dead*(2*periods - 1)), '%d steps' % dead)
+        # with the current out of the leg the voltage is high while the upper switch is on, with the current into it while the
+        # lower one is off: the mean of the two is the duty cycle
+        mean = 0.5*(upper.mean(0) + 1 - lower.mean(0))
+        chk('mean of the duty cycle, although a step is %.1f %%' % (100/n), np.max(np.abs(mean - duty)) < 2e-4,
+            'error %.1e' % np.max(np.abs(mean - duty)))
 
 
 # --------------------------------------------------------------------------------------------------------------- motors
@@ -181,6 +182,36 @@ def part_sizes(pool):
     x = r.reshape(-1, 4)
     chk('all arrive', x[:, 0].all(), '%d of %d' % (x[:, 0].sum(), len(x)))
     chk('largest errors of speed [%] and angle [deg]', np.abs(x[:, 1]).max() < 1 and x[:, 2].max() < 10, '%.2f, %.1f' % (np.abs(x[:, 1]).max(), x[:, 2].max()))
+
+
+def connected(a):
+    name, kind, before, heat, u_err, bars = a
+    right = motors.parameters(name)
+    q = drive.rewound(name, WRONG[kind], 50.0) if kind in WRONG else right
+    s, st, r = drive.run(q, t_end=25.0 if before < 0 else 1.0, plate=right['plate'], heat=heat, u_err=u_err, bars=bars, n0=before,
+                         fan=dict(n_wind=before), wires=[100*(kind == 'wire %d missing' % k) for k in (1, 2, 3)])
+    return r['fault'], st[-1][0], r['leakage']
+
+
+WRONG = {'delta instead of star': 400/np.sqrt(3), 'star instead of delta': 400*np.sqrt(3)}
+
+
+def part_connection(pool):
+    print('connection: the motor is not connected as the nameplate says; rotor at rest, turned backwards by the wind and braked first, or'
+          '\n  already turning forwards: then the leakage inductance is not measured, only a missing wire is seen')
+    print('  %-22s | %18s | %-20s | %s' % ('', 'before the start', 'leakage inductance', 'stop with the fault 13'))
+    kinds = ['as on the nameplate', *WRONG, 'wire 1 missing', 'wire 2 missing', 'wire 3 missing']
+    rows = [(k, n) for k in kinds for n in (0, -300, 900) if n <= 0 or k not in WRONG]
+    jobs = [(name, *x, h, u, b) for x in rows for name in NAMES for h, u in ((0.8, 4.0), (1.4, 8.5)) for b in (False, True)]
+    r = np.array(pool.map(connected, jobs, chunksize=4), float).reshape(len(rows), -1, 3)
+    good = {}
+    for (k, n), x in zip(rows, r):
+        stop = x[x[:, 0] == 13]
+        good.setdefault(k == kinds[0], []).extend((x[:, 0] == (0 if k == kinds[0] else 13)))
+        print('  %-22s | %12d r/min | %6.3f to %6.3f pu | %2d of %d%s' % (k, n, x[:, 2].min(), x[:, 2].max(), len(stop), len(x),
+              ', after %.2f to %.2f s' % (stop[:, 1].min(), stop[:, 1].max()) if len(stop) else ''))
+    chk('never if the motor is connected as it must be', all(good[True]), '%d of %d' % (sum(good[True]), len(good[True])))
+    chk('always if it is not', all(good[False]), '%d of %d' % (sum(good[False]), len(good[False])))
 
 
 def part_ident(pool):
@@ -373,7 +404,7 @@ def part_simulink():
 
 
 if __name__ == '__main__':
-    parts = 'files pwm motors sizes ident warm listen random simulink'.split()
+    parts = 'files pwm motors sizes connection ident warm listen random simulink'.split()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('parts', nargs='*', default=parts, metavar='part', help=', '.join(parts))
     p.add_argument('--runs', type=int, default=60)
@@ -385,7 +416,7 @@ if __name__ == '__main__':
             if part not in a.parts:
                 continue
             {'files': part_files, 'pwm': part_pwm, 'motors': lambda: part_motors(pool),
-             'sizes': lambda: part_sizes(pool), 'ident': lambda: part_ident(pool),
+             'sizes': lambda: part_sizes(pool), 'connection': lambda: part_connection(pool), 'ident': lambda: part_ident(pool),
              'warm': lambda: part_warm(pool), 'listen': lambda: part_listen(pool, a.runs), 'random': lambda: part_random(pool, a.runs, a.kinds.split(',')),
              'simulink': part_simulink}[part]()
     print('ALL CHECKS PASSED' if not failed else '%d CHECK(S) FAILED: %s' % (len(failed), '; '.join(failed)))
