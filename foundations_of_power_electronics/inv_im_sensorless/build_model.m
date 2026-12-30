@@ -25,10 +25,12 @@ function build_model
     motor_and_fan(motor);
     control = subsystem(mdl, 'control', [200 300 340 400]);
     fill_control(control);
-    pwm = subsystem(mdl, 'pwm', [440 310 540 350]);
+    pwm = subsystem(mdl, 'pwm', [440 305 540 345]);
     fill_pwm(pwm);
-    scopes = subsystem(mdl, 'scopes_and_log', [820 80 960 300]);
+    scopes = subsystem(mdl, 'scopes_and_log', [820 80 960 260]);
     scopes_and_log(scopes);
+    set_param(scopes, 'Position', [820 80 960 260]);    % it had grown with its ports
+    set_param(mdl, 'SimscapeLogType', 'none');          % this setting exists only when the model has Simscape blocks
 
     tie(grid, 'udc(+)', inverter, 'udc(+)');
     tie(grid, 'udc(-)', inverter, 'udc(-)');
@@ -36,20 +38,22 @@ function build_model
         tie(inverter, x, motor, x);
     end
     % signals: tags for the measurements, lines for the control
-    tag_from_output(mdl, grid, 1, 'u_dc', [235 175 285 195]);
+    tag_from_output(mdl, grid, 1, 'u_dc', [240 30 290 50]);
     for k = 1:4                                         % i_uvw, n, torques, psi_r
         add_line(mdl, port(motor, 'Outport', k), port(scopes, 'Inport', k), 'autorouting', 'smart');
     end
-    tag_from_output(mdl, motor, 1, 'i_uvw', [740 40 790 60]);
+    to = put('built-in/Goto', mdl, 'to i_uvw', [740 30 790 50], 'GotoTag', 'i_uvw', 'ShowName', 'off');
+    p = where(motor, 'Outport', 1);
+    add_line(mdl, [p(1) + 15, p(2); p(1) + 15, 40; where(to, 'Inport', 1)]);
     tag_to_input(mdl, control, 1, 'i_uvw', [80 315 130 335]);
     tag_to_input(mdl, control, 2, 'u_dc', [80 365 130 385]);
     add_line(mdl, port(control, 'Outport', 1), port(pwm, 'Inport', 1), 'autorouting', 'smart');
-    tag_from_output(mdl, pwm, 1, 'gates', [580 320 630 340]);
-    tag_to_input(mdl, inverter, 1, 'gates', [235 85 285 105]);
-    tag_from_output(mdl, control, 2, 'drive', [440 370 490 390]);
-    tag_to_input(mdl, scopes, 5, 'u_dc', [740 225 790 245]);
-    tag_to_input(mdl, scopes, 6, 'drive', [740 262 790 282]);
-    label(mdl, [60 20], sprintf(['inv_im_sensorless: sensorless drive of a fan with a standard induction motor, 22 kW, 4 poles.\n' ...
+    tag_from_output(mdl, pwm, 1, 'gates', [580 315 630 335]);
+    tag_to_input(mdl, inverter, 1, 'gates', [240 90 290 110]);
+    tag_from_output(mdl, control, 2, 'drive', [440 365 490 385]);
+    tag_to_input(mdl, scopes, 5, 'u_dc', [740 205 790 225]);
+    tag_to_input(mdl, scopes, 6, 'drive', [740 235 790 255]);
+    label(mdl, [60 -30], sprintf(['inv_im_sensorless: sensorless drive of a fan with a standard induction motor, 22 kW, 4 poles.\n' ...
         'Run init_model.m first; after the simulation plotting_results.m.']));
 
     save_system(mdl);
@@ -60,226 +64,237 @@ end
 function model_settings(mdl)
     code = {'im_drive_simulink.c', 'im_drive.c', 'im_ident.c', 'im_listen.c', 'im_motor.c', 'im_obsv.c', 'im_pwm_simulink.c'};
     set_param(mdl, 'SolverType', 'Fixed-step', 'Solver', 'FixedStepDiscrete', 'FixedStep', 'param.time.tc', ...
-        'StopTime', 'param.sim.t_end', 'EnableMultiTasking', 'off', 'SimscapeLogType', 'none', ...
+        'StopTime', 'param.sim.t_end', 'EnableMultiTasking', 'off', ...
         'ReturnWorkspaceOutputs', 'off', 'SaveTime', 'off', 'SaveOutput', 'off', 'SignalLogging', 'off', ...
         'SimTargetLang', 'C', ...
-        'SimCustomHeaderCode', sprintf('#include "im_drive_simulink.h"\n#include "im_pwm_simulink.h"'), ...
-        'SimUserIncludeDirs', sprintf('ccode\ninclude'), ...
+        'Creator', 'pwr-control', 'ModifiedByFormat', 'pwr-control', ...           % not the name of the user of the computer
+        'SimCustomHeaderCode', sprintf(['#include "bemf_obsv.h"\n' ...      % of the library: its folder is found on the path
+        '#include "im_drive_simulink.h"\n#include "im_pwm_simulink.h"']), ...
+        'SimUserIncludeDirs', 'ccode', ...
         'SimUserSources', strjoin([strcat('ccode/', code), {'bemf_obsv.c'}], newline));
 end
 
 % ======================================================================================================= subsystems
 function grid_and_dclink(sys)
 %GRID_AND_DCLINK  Diode rectifier as a voltage source (largest line voltage) with a diode, inductance and resistance.
-    sine = put('built-in/Sin', sys, 'line voltages', [30 40 60 70], 'Amplitude', 'sqrt(2)*param.grid.u_nom', ...
+    sine = put('built-in/Sin', sys, 'line voltages', row(30, 205, 30, 30), 'Amplitude', 'sqrt(2)*param.grid.u_nom', ...
         'Frequency', '2*pi*param.grid.f', 'Phase', '[0 -2*pi/3 2*pi/3]', 'SampleTime', 'param.time.tc');
-    rect = put('built-in/Abs', sys, 'Abs', [90 40 120 70]);
-    top = put('built-in/MinMax', sys, 'largest', [150 40 180 70], 'Function', 'max', 'Inputs', '1');
-    off = put('built-in/Step', sys, 'mains fails', [30 110 60 140], 'Time', 'param.grid.dip_from', 'Before', '1', ...
+    rect = put('built-in/Abs', sys, 'Abs', row(90, 205, 30, 30));
+    top = put('built-in/MinMax', sys, 'largest', row(150, 205, 30, 30), 'Function', 'max', 'Inputs', '1');
+    off = put('built-in/Step', sys, 'mains fails', row(30, 90, 30, 30), 'Time', 'param.grid.dip_from', 'Before', '1', ...
         'After', '0', 'SampleTime', 'param.time.tc');
-    back = put('built-in/Step', sys, 'mains back', [30 170 60 200], 'Time', 'param.grid.dip_to', 'Before', '0', ...
+    back = put('built-in/Step', sys, 'mains back', row(30, 140, 30, 30), 'Time', 'param.grid.dip_to', 'Before', '0', ...
         'After', '1', 'SampleTime', 'param.time.tc');
-    on = put('built-in/Sum', sys, 'mains on', [105 130 125 150], 'IconShape', 'round', 'Inputs', '++');
-    mul = put('built-in/Product', sys, 'rectified voltage', [210 47 240 78]);
-    conv = put(library_block('nesl_utility', 'Simulink-PS Converter'), sys, 'to PS', [270 55 290 71], 'Unit', 'V');
-    join(sys, {sine, rect, top, mul, conv});
-    add_line(sys, port(off, 'Outport', 1), port(on, 'Inport', 1), 'autorouting', 'smart');
+    on = put('built-in/Sum', sys, 'mains on', row(105, 90, 20, 20), 'IconShape', 'round', 'Inputs', '|++', ...
+        'NamePlacement', 'alternate');
+    mul = put('built-in/Product', sys, 'rectified voltage', [240 182 270 213]);
+    conv = put(library_block('nesl_utility', 'Simulink-PS Converter'), sys, 'to PS', row(330, 200, 20, 16), 'Unit', 'V');
+    join(sys, {off, on});
     add_line(sys, port(back, 'Outport', 1), port(on, 'Inport', 2), 'autorouting', 'smart');
-    add_line(sys, port(on, 'Outport', 1), port(mul, 'Inport', 2), 'autorouting', 'smart');
+    add_line(sys, [where(on, 'Outport', 1); 210 90; 210 190; where(mul, 'Inport', 1)]);
+    join(sys, {sine, rect, top});
+    add_line(sys, port(top, 'Outport', 1), port(mul, 'Inport', 2), 'autorouting', 'smart');
+    join(sys, {mul, conv});
 
-    source = put(library_block('fl_lib', 'Controlled Voltage Source'), sys, 'rectifier', [320 140 360 180], ...
+    % a line given by points is connected to the port, or to the line, where it starts and ends
+    plus = 90;                                          % height of the two wires of the DC link
+    minus = 250;
+    source = put(library_block('fl_lib', 'Controlled Voltage Source'), sys, 'rectifier', [390 130 430 170], ...
         'Orientation', 'down');
-    r = put(library_block('fl_lib', 'Resistor'), sys, 'R mains', [380 100 420 120], 'R', 'param.grid.R');
-    l = put(library_block('fl_lib', 'Inductor'), sys, 'L mains', [450 100 490 120], 'l', 'param.grid.L');
-    d = put(library_block('fl_lib', 'Diode'), sys, 'diodes', [520 100 560 120]);
-    c = put(library_block('fl_lib', 'Capacitor'), sys, 'C dclink', [600 140 640 180], 'Orientation', 'down', ...
+    r = put(library_block('fl_lib', 'Resistor'), sys, 'R mains', row(470, plus, 40, 20), 'R', 'param.grid.R');
+    l = put(library_block('fl_lib', 'Inductor'), sys, 'L mains', row(550, plus, 40, 20), 'l', 'param.grid.L');
+    d = put(library_block('fl_lib', 'Diode'), sys, 'diodes', row(630, plus, 40, 20));
+    c = put(library_block('fl_lib', 'Capacitor'), sys, 'C dclink', [730 140 770 180], 'Orientation', 'down', ...
         'c', 'param.dclink.C');
     start_at(c, 'vc', 'param.dclink.u_0');
-    v = put(library_block('fl_lib', 'Voltage Sensor'), sys, 'voltage of the dclink', [680 140 720 180], ...
-        'Orientation', 'down');
-    ground = put(library_block('fl_lib', 'Electrical Reference'), sys, 'reference', [330 240 350 260]);
-    solver = put(library_block('nesl_utility', 'Solver Configuration'), sys, 'solver', [400 235 440 265], ...
-        'UseLocalSolver', 'on', 'LocalSolverChoice', 'NE_BACKWARD_EULER_ADVANCER', 'LocalSolverSampleTime', ...
-        'param.time.tc', 'DoFixedCost', 'on', 'MaxNonlinIter', '3');
-    plus = connection(sys, 'udc(+)', [800 100 830 114], 'Right');
-    minus = connection(sys, 'udc(-)', [800 210 830 224], 'Right');
-    meas = put(library_block('nesl_utility', 'PS-Simulink Converter'), sys, 'to Simulink', [760 152 780 168], 'Unit', 'V');
-    out = put('built-in/Outport', sys, 'u_dc', [820 153 850 167]);
+    v = put(library_block('fl_lib', 'Voltage Sensor'), sys, 'voltage of the dclink', [840 140 880 180], ...
+        'BlockRotation', 90, 'BlockMirror', 'off');     % plus above, minus and output below, the output on the right
+    ground = put(library_block('fl_lib', 'Electrical Reference'), sys, 'reference', [410 275 430 295]);
+    % Partitioning: three times as fast as Backward Euler with the same step, and the same signals
+    solver = put(library_block('nesl_utility', 'Solver Configuration'), sys, 'solver', row(290, minus, 40, 30), ...
+        'UseLocalSolver', 'on', 'LocalSolverChoice', 'NE_PARTITIONING_ADVANCER', 'LocalSolverSampleTime', 'param.time.tc');
+    meas = put(library_block('nesl_utility', 'PS-Simulink Converter'), sys, 'to Simulink', row(910, 215, 20, 16), 'Unit', 'V');
+    out = put('built-in/Outport', sys, 'u_dc', row(970, 215, 30, 14));
 
-    tie(conv, '', source, {'vT', 'S', 'v'});
-    tie(source, 'p', r, 'p');
     tie(r, 'n', l, 'p');
     tie(l, 'n', d, 'p');
-    tie(d, 'n', c, 'p');
-    tie(c, 'p', v, 'p');
-    tie(v, 'p', plus, 'port');
-    tie(source, 'n', ground, {'V', 'n', 'p'});
-    tie(source, 'n', solver, 'port');
-    tie(source, 'n', c, 'n');
-    tie(c, 'n', v, 'n');
-    tie(v, 'n', minus, 'port');
-    tie(v, 'V', meas, '');
-    add_line(sys, port(meas, 'Outport', 1), port(out, 'Inport', 1));
+    tie(d, 'n', connection(sys, 'udc(+)', row(970, plus, 30, 14), 'Right'), 'port');
+    tie(solver, 'port', connection(sys, 'udc(-)', row(970, minus, 30, 14), 'Right'), 'port');
+    add_line(sys, [where(source, 'p'); 410 plus; where(r, 'p')]);
+    add_line(sys, [where(conv); 400 200; where(source, 'vT')]);
+    up_or_down(c, 'p', plus);
+    up_or_down(v, 'p', plus);
+    up_or_down(source, 'n', minus);
+    up_or_down(ground, 'V', minus);
+    up_or_down(c, 'n', minus);
+    up_or_down(v, 'n', minus);
+    add_line(sys, [where(v, 'V'); 870 215; where(meas)]);
+    join(sys, {meas, out});
 end
 
 function fill_inverter(sys)
-    in = put('built-in/Inport', sys, 'gates', [40 43 70 57]);
-    conv = put(library_block('nesl_utility', 'Simulink-PS Converter'), sys, 'to PS', [110 42 130 58]);
     bridge = put(library_block('bridges_ssc_lib', 'Three-Phase Bridge Two-Level Ideal Switch'), sys, 'bridge', ...
-        [200 40 300 160], 'Ron', 'param.inv.Ron', 'Vf', 'param.inv.Vf', 'Rd', 'param.inv.Rd', 'Vth', '0.5');
-    add_line(sys, port(in, 'Outport', 1), port(conv, 'Inport', 1));
+        [200 40 500 240], 'Ron', 'param.inv.Ron', 'Vf', 'param.inv.Vf', 'Rd', 'param.inv.Rd', 'Vth', '0.5');
+    y = height(bridge, 'G');
+    in = put('built-in/Inport', sys, 'gates', row(40, y, 30, 14));
+    conv = put(library_block('nesl_utility', 'Simulink-PS Converter'), sys, 'to PS', row(110, y, 20, 16));
+    join(sys, {in, conv});
     tie(conv, '', bridge, 'G');
-    tie(connection(sys, 'udc(+)', [40 93 70 107], 'Left'), 'port', bridge, 'dcp');
-    tie(connection(sys, 'udc(-)', [40 143 70 157], 'Left'), 'port', bridge, 'dcm');
-    for k = 1:3
-        x = 'uvw';
-        tie(bridge, x(k), connection(sys, x(k), [380, 13 + 50*k, 410, 27 + 50*k], 'Right'), 'port');
+    tie(connection(sys, 'udc(+)', row(40, height(bridge, 'dcp'), 30, 14), 'Left'), 'port', bridge, 'dcp');
+    tie(connection(sys, 'udc(-)', row(40, height(bridge, 'dcm'), 30, 14), 'Left'), 'port', bridge, 'dcm');
+    for x = 'uvw'
+        tie(bridge, x, connection(sys, x, row(570, height(bridge, x), 30, 14), 'Right'), 'port');
     end
 end
 
 function motor_and_fan(sys)
-    motor = put(library_block('im_uvw_2_lib', 'im in three phase representation'), sys, 'motor', [200 60 340 780], ...
+    motor = put(library_block('im_uvw_2_lib', 'im in three phase representation'), sys, 'motor', [200 190 360 1030], ...
         'Lm', 'param.motor.Lm', 'Rs', 'param.motor.Rs', 'Lr', 'param.motor.Lr', 'Ls', 'param.motor.Ls', ...
         'Rr', 'param.motor.Rr', 'Jm', 'param.motor.J', 'bm', '0', 'pp', 'param.motor.pp');
     start_at(motor, 'omega_m', 'param.motor.omega_0');
-    fan = put(library_block('propeller_lib', 'propeller'), sys, 'fan', [440 20 540 120], 'P_nom', 'param.fan.P_nom', ...
+    fan = put(library_block('propeller_lib', 'propeller'), sys, 'fan', [500 15 640 165], 'P_nom', 'param.fan.P_nom', ...
         'n_nom', 'param.fan.n_nom', 'J', 'param.fan.J', 'tau_brk', 'param.fan.tau_brk', 'tau_c', 'param.fan.tau_c', ...
         'n_wind', 'param.fan.n_wind');
     start_at(fan, 'omega_m', 'param.fan.omega_0');
-    for k = 1:3
-        x = 'uvw';
-        tie(connection(sys, x(k), [60, 60*k + 13, 90, 60*k + 27], 'Left'), 'port', motor, ['u' x(k) '_p']);
+    for x = 'uvw'
+        tie(connection(sys, x, row(60, height(motor, ['u' x '_p']), 30, 14), 'Left'), 'port', motor, ['u' x '_p']);
     end
-    tie(motor, 'uu_n', motor, 'uv_n');                      % star, not connected
-    tie(motor, 'uv_n', motor, 'uw_n');
-    tie(motor, 'S', fan, 'S');
-    measure(sys, {motor, 'isu_out', 'A'; motor, 'isv_out', 'A'; motor, 'isw_out', 'A'}, 'i_uvw', 180);
-    measure(sys, {fan, 'omega_m_out', 'rpm'}, 'n', 330);
-    measure(sys, {motor, 'tau_m_out', 'N*m'; fan, 'tau_load_out', 'N*m'}, 'torques', 420);
-    measure(sys, {motor, 'psi_r_alpha_out', 'V*s'; motor, 'psi_r_beta_out', 'V*s'}, 'psi_r', 540);
+    a = where(motor, 'uu_n');                               % star, not connected
+    c = where(motor, 'uw_n');
+    add_line(sys, [a; a(1) - 20, a(2); c(1) - 20, c(2); c]);
+    add_line(sys, [where(motor, 'uv_n'); a(1) - 20, height(motor, 'uv_n')]);
+    add_line(sys, [where(motor, 'S'); 430, height(motor, 'S'); 430, height(fan, 'S'); where(fan, 'S')]);
+    measure(sys, {motor, 'isu_out', 'A'; motor, 'isv_out', 'A'; motor, 'isw_out', 'A'}, 'i_uvw', 420);
+    measure(sys, {fan, 'omega_m_out', 'rpm'}, 'n', 720);
+    measure(sys, {motor, 'tau_m_out', 'N*m'; fan, 'tau_load_out', 'N*m'}, 'torques', 720);
+    measure(sys, {motor, 'psi_r_alpha_out', 'V*s'; motor, 'psi_r_beta_out', 'V*s'}, 'psi_r', 420);
 end
 
 function fill_control(sys)
 %FILL_CONTROL  Sensors, reference, C function of the control, duty cycles one sample later.
     ts = 'param.time.ts';
-    in = put('built-in/Inport', sys, 'i_uvw', [30 83 60 97]);
-    hold = put('built-in/ZeroOrderHold', sys, 'sample currents', [90 75 120 105], 'SampleTime', ts);
-    gain = put('built-in/Gain', sys, 'gain errors', [150 75 180 105], 'Gain', 'param.meas.i_gain');
-    noise = put('built-in/RandomNumber', sys, 'noise and offsets', [150 25 180 55], 'Mean', 'param.meas.i_offset', ...
+    drive = c_function(sys, 'im_drive', 'im_drive_process_simulink', [560 40 800 700], ts);
+    y = @(k) 10 + 60*k;                                     % height of the input k of im_drive
+    zero = constant(sys, 'zero', '0', 'uint8', y(1));
+    reset = put('built-in/UnitDelay', sys, 'first sample', row(210, y(1), 30, 30), 'InitialCondition', 'uint8(1)', ...
+        'SampleTime', ts);
+    join(sys, {zero, reset});
+    run = constant(sys, 'run', '1', 'uint8', y(2));
+    identify = constant(sys, 'identify', 'param.ctrl.identify', 'uint8', y(3));
+    ref = put('built-in/Step', sys, 'reference of the speed', row(40, y(4), 50, 30), 'Time', 'param.ctrl.t_ref2', ...
+        'Before', 'param.ctrl.n_ref', 'After', 'param.ctrl.n_ref2', 'SampleTime', ts);
+    type3 = convert(sys, 'n_ref to single', 'single', 410, y(4));
+    join(sys, {ref, type3});
+
+    in = put('built-in/Inport', sys, 'i_uvw', row(40, y(6), 30, 14));
+    hold = put('built-in/ZeroOrderHold', sys, 'sample currents', row(120, y(6), 30, 30), 'SampleTime', ts);
+    gain = put('built-in/Gain', sys, 'gain errors', row(210, y(6), 30, 30), 'Gain', 'param.meas.i_gain');
+    noise = put('built-in/RandomNumber', sys, 'noise and offsets', row(210, y(5), 30, 30), 'Mean', 'param.meas.i_offset', ...
         'Variance', 'param.meas.i_noise^2*[1 1 1]', 'Seed', '[1 2 3]', 'SampleTime', ts);
-    add = put('built-in/Sum', sys, 'sensors', [215 80 235 100], 'IconShape', 'round', 'Inputs', '++');
-    quant = put('built-in/Quantizer', sys, 'converter', [265 75 295 105], 'QuantizationInterval', 'param.meas.i_lsb');
-    type = put('built-in/DataTypeConversion', sys, 'single', [325 78 365 102], 'OutDataTypeStr', 'single');
-    split = put('built-in/Demux', sys, 'phases', [395 65 400 115], 'Outputs', '3');
+    add = put('built-in/Sum', sys, 'sensors', row(280, y(6), 20, 20), 'IconShape', 'round', 'Inputs', '++|');
+    quant = put('built-in/Quantizer', sys, 'converter', row(340, y(6), 30, 30), 'QuantizationInterval', 'param.meas.i_lsb');
+    type = convert(sys, 'currents to single', 'single', 410, y(6));
+    split = put('built-in/Demux', sys, 'phases', row(490, y(6), 5, 180), 'Outputs', '3');
     join(sys, {in, hold, gain});
     add_line(sys, port(noise, 'Outport', 1), port(add, 'Inport', 1), 'autorouting', 'smart');
     add_line(sys, port(gain, 'Outport', 1), port(add, 'Inport', 2), 'autorouting', 'smart');
     join(sys, {add, quant, type, split});
-    udc = put('built-in/Inport', sys, 'u_dc', [30 143 60 157]);
-    hold2 = put('built-in/ZeroOrderHold', sys, 'sample voltage', [90 135 120 165], 'SampleTime', ts);
-    type2 = put('built-in/DataTypeConversion', sys, 'single1', [325 138 365 162], 'OutDataTypeStr', 'single');
+
+    udc = put('built-in/Inport', sys, 'u_dc', row(40, y(8), 30, 14));
+    hold2 = put('built-in/ZeroOrderHold', sys, 'sample voltage', row(120, y(8), 30, 30), 'SampleTime', ts);
+    type2 = convert(sys, 'voltage to single', 'single', 410, y(8));
     join(sys, {udc, hold2, type2});
+    plate = constant(sys, 'nameplate', 'param.motor.plate', 'single', y(9));
+    inverter = constant(sys, 'data of the inverter', 'param.inv.data', 'single', y(10));
+    settings = constant(sys, 'settings', 'param.ctrl.settings_data', 'single', y(11));
 
-    zero = constant(sys, 'zero', 'uint8(0)', 'uint8', 200);
-    reset = put('built-in/UnitDelay', sys, 'first sample', [150 200 180 230], 'InitialCondition', 'uint8(1)', ...
-        'SampleTime', ts);
-    join(sys, {zero, reset});
-    run = constant(sys, 'run', '1', 'uint8', 250);
-    identify = constant(sys, 'identify', 'param.ctrl.identify', 'uint8', 300);
-    ref = put('built-in/Step', sys, 'reference of the speed', [40 350 90 380], 'Time', 'param.ctrl.t_ref2', ...
-        'Before', 'param.ctrl.n_ref', 'After', 'param.ctrl.n_ref2', 'SampleTime', ts);
-    type3 = put('built-in/DataTypeConversion', sys, 'single2', [325 353 365 377], 'OutDataTypeStr', 'single');
-    join(sys, {ref, type3});
-    plate = constant(sys, 'nameplate', 'param.motor.plate', 'single', 400);
-    inverter = constant(sys, 'data of the inverter', 'param.inv.data', 'single', 450);
-    settings = constant(sys, 'settings', 'param.ctrl.settings_data', 'single', 500);
-
-    drive = c_function(sys, 'im_drive', 'im_drive_process_simulink', [520 60 740 540], ts);
     from = {reset, 1; run, 1; identify, 1; type3, 1; split, 1; split, 2; split, 3; type2, 1; plate, 1; inverter, 1; settings, 1};
     for k = 1:size(from, 1)
         add_line(sys, port(from{k, 1}, 'Outport', from{k, 2}), port(drive, 'Inport', k), 'autorouting', 'smart');
     end
-    pick = put('built-in/BusSelector', sys, 'duty cycles', [800 60 805 140], 'OutputSignals', 'duty_u,duty_v,duty_w,pwm_on');
-    add_line(sys, port(drive, 'Outport', 1), port(pick, 'Inport', 1), 'autorouting', 'smart');
-    pack = put('built-in/Mux', sys, 'mux', [840 60 845 140], 'Inputs', '4');
+    bus = put('built-in/Outport', sys, 'drive', row(1200, 370, 30, 14));
+    add_line(sys, port(drive, 'Outport', 1), port(bus, 'Inport', 1), 'autorouting', 'smart');
+    pick = put('built-in/BusSelector', sys, 'duty cycles', row(880, 160, 5, 120), 'OutputSignals', 'duty_u,duty_v,duty_w,pwm_on');
+    p = where(drive, 'Outport', 1);
+    add_line(sys, [p(1) + 25, p(2); p(1) + 25, 160; where(pick, 'Inport', 1)]);
+    pack = mux(sys, 'mux', row(1000, 160, 5, 120), 4);
     for k = 1:4
         add_line(sys, port(pick, 'Outport', k), port(pack, 'Inport', k));
     end
-    later = put('built-in/UnitDelay', sys, 'applied from the next sample', [880 85 910 115], 'InitialCondition', ...
+    later = put('built-in/UnitDelay', sys, 'applied from the next sample', row(1090, 160, 30, 30), 'InitialCondition', ...
         'single([0.5 0.5 0.5 0])', 'SampleTime', ts);
-    out = put('built-in/Outport', sys, 'duty', [950 93 980 107]);
+    out = put('built-in/Outport', sys, 'duty', row(1200, 160, 30, 14));
     join(sys, {pack, later, out});
-    bus = put('built-in/Outport', sys, 'drive', [950 293 980 307]);
-    add_line(sys, port(drive, 'Outport', 1), port(bus, 'Inport', 1), 'autorouting', 'smart');
+    set_param(out, 'Port', '1');
 end
 
 function fill_pwm(sys)
     tc = 'param.time.tc';
-    in = put('built-in/Inport', sys, 'duty', [30 113 60 127]);
-    split = put('built-in/Demux', sys, 'demux', [100 80 105 160], 'Outputs', '4');
-    join(sys, {in, split});
-    zero = constant(sys, 'zero', 'uint8(0)', 'uint8', 20);
-    reset = put('built-in/UnitDelay', sys, 'first step', [150 20 180 50], 'InitialCondition', 'uint8(1)', 'SampleTime', tc);
+    timer = c_function(sys, 'im_pwm', 'im_pwm_process_simulink', [320 40 600 460], tc);
+    y = @(k) 10 + 60*k;                                     % height of the input k of im_pwm
+    zero = constant(sys, 'zero', '0', 'uint8', y(1));
+    reset = put('built-in/UnitDelay', sys, 'first step', row(200, y(1), 30, 30), 'InitialCondition', 'uint8(1)', 'SampleTime', tc);
     join(sys, {zero, reset});
-    half = constant(sys, 'steps in half a period', 'param.time.ts/param.time.tc', 'single', 200);
-    dead = constant(sys, 'steps of the dead time', 'param.time.dead_time/param.time.tc', 'single', 250);
-    timer = c_function(sys, 'im_pwm', 'im_pwm_process_simulink', [260 20 420 280], tc);
+    in = put('built-in/Inport', sys, 'duty', row(50, y(3.5), 30, 14));
+    split = put('built-in/Demux', sys, 'demux', row(160, y(3.5), 5, 240), 'Outputs', '4');
+    join(sys, {in, split});
+    half = constant(sys, 'steps in half a period', 'round(param.time.ts/param.time.tc)', 'single', y(6));
+    dead = constant(sys, 'steps of the dead time', 'round(param.time.dead_time/param.time.tc)', 'single', y(7));
     from = {reset, 1; split, 1; split, 2; split, 3; split, 4; half, 1; dead, 1};
     for k = 1:size(from, 1)
         add_line(sys, port(from{k, 1}, 'Outport', from{k, 2}), port(timer, 'Inport', k), 'autorouting', 'smart');
     end
-    pick = put('built-in/BusSelector', sys, 'gates of the bridge', [470 80 475 220], 'OutputSignals', 'q1,q2,q3,q4,q5,q6');
+    pick = put('built-in/BusSelector', sys, 'gates of the bridge', row(680, 250, 5, 180), 'OutputSignals', 'q1,q2,q3,q4,q5,q6');
     add_line(sys, port(timer, 'Outport', 1), port(pick, 'Inport', 1), 'autorouting', 'smart');
-    pack = put('built-in/Mux', sys, 'mux', [520 80 525 220], 'Inputs', '6');
+    pack = mux(sys, 'mux', row(790, 250, 5, 180), 6);
     for k = 1:6
         add_line(sys, port(pick, 'Outport', k), port(pack, 'Inport', k));
     end
-    type = put('built-in/DataTypeConversion', sys, 'double', [560 138 600 162], 'OutDataTypeStr', 'double');
-    column = put('built-in/Reshape', sys, 'column', [630 135 660 165], 'OutputDimensionality', 'Column vector (2-D)');
-    out = put('built-in/Outport', sys, 'gates', [700 143 730 157]);
+    type = convert(sys, 'to double', 'double', 850, 250);
+    column = put('built-in/Reshape', sys, 'column', row(940, 250, 30, 30), 'OutputDimensionality', 'Column vector (2-D)');
+    out = put('built-in/Outport', sys, 'gates', row(1020, 250, 30, 14));
     join(sys, {pack, type, column, out});
 end
 
 function scopes_and_log(sys)
+%SCOPES_AND_LOG  One vector with everything, at every sample of the control: to the workspace and, by columns, to the scopes.
     names = {'i_uvw', 'n', 'torques', 'psi_r', 'u_dc', 'drive'};
+    place = [4 1 2 3 5];                                    % columns of param.sim.log_names: n, torques, psi_r, i_uvw, u_dc
     p = evalin('base', 'param');
-    held = cell(1, 5);
-    for k = 1:6
-        in = put('built-in/Inport', sys, names{k}, [30, 60*k + 3, 60, 60*k + 17]);
-        if k < 6
-            held{k} = put('built-in/ZeroOrderHold', sys, ['sample ' names{k}], [100, 60*k - 5, 130, 60*k + 25], ...
-                'SampleTime', 'param.time.ts');
-            join(sys, {in, held{k}});
-        end
+    all = mux(sys, 'all', row(420, 210, 5, 360), 6);
+    for k = 1:5
+        y = 60*place(k);
+        in = put('built-in/Inport', sys, names{k}, row(30, y, 30, 14));
+        held = put('built-in/ZeroOrderHold', sys, ['sample ' names{k}], row(110, y, 30, 30), 'SampleTime', 'param.time.ts');
+        join(sys, {in, held});
+        add_line(sys, port(held, 'Outport', 1), port(all, 'Inport', place(k)), 'autorouting', 'smart');
     end
     n = numel(p.sim.log_drive);
-    pick = put('built-in/BusSelector', sys, 'signals of the control', [100 420 105 420 + 25*n], 'OutputSignals', ...
+    pick = put('built-in/BusSelector', sys, 'signals of the control', row(120, 640, 5, 25*n), 'OutputSignals', ...
         strjoin(p.sim.log_drive, ','));
-    add_line(sys, port(in, 'Outport', 1), port(pick, 'Inport', 1), 'autorouting', 'smart');
-    pack = put('built-in/Mux', sys, 'mux', [200 420 205 420 + 25*n], 'Inputs', num2str(n));
+    y = where(pick, 'Inport', 1);
+    in = put('built-in/Inport', sys, names{6}, row(30, y(2), 30, 14));
+    pack = mux(sys, 'mux', get_param(pick, 'Position') + [120 0 120 0], n);
     for k = 1:n
         add_line(sys, port(pick, 'Outport', k), port(pack, 'Inport', k));
     end
-    type = put('built-in/DataTypeConversion', sys, 'double', [240 608 280 632], 'OutDataTypeStr', 'double');
+    type = convert(sys, 'to double', 'double', 300, y(2));
+    join(sys, {in, pick});
     join(sys, {pack, type});
-    all = put('built-in/Mux', sys, 'all', [400 60 405 640], 'Inputs', '6');
-    order = [2 3 4 1 5];                                    % n, torques, psi_r, i_uvw, u_dc: as in param.sim.log_names
-    for k = 1:5
-        add_line(sys, port(held{order(k)}, 'Outport', 1), port(all, 'Inport', k), 'autorouting', 'smart');
-    end
-    add_line(sys, port(type, 'Outport', 1), port(all, 'Inport', 6), 'autorouting', 'smart');
-    log = put('built-in/ToWorkspace', sys, 'log_ts', [460 335 530 365], 'VariableName', 'log_ts', 'SaveFormat', ...
+    add_line(sys, [where(type, 'Outport', 1); 380 y(2); 380 360; where(all, 'Inport', 6)]);
+
+    log = put('built-in/ToWorkspace', sys, 'log_ts', row(500, 210, 70, 30), 'VariableName', 'log_ts', 'SaveFormat', ...
         'Timeseries', 'MaxDataPoints', 'inf', 'SampleTime', 'param.time.ts');
     join(sys, {all, log});
+    tag = put('built-in/Goto', sys, 'to the scopes', row(500, 270, 50, 20), 'GotoTag', 'log', 'ShowName', 'off');
+    add_line(sys, [460 210; 460 270; where(tag, 'Inport', 1)]);
 
-    at = @(name) find(strcmp(p.sim.log_drive, name));
-    scope(sys, 'speed [rpm]: real, estimated, reference', [600 40 630 90], ...
-        {held{2}, 1; pick, at('n_hat'); pick, at('n_ref')});
-    scope(sys, 'currents [A]', [600 130 630 180], {held{1}, 1});
-    scope(sys, 'torques [Nm]: motor, fan', [600 220 630 270], {held{3}, 1});
-    scope(sys, 'state', [600 310 630 360], {pick, at('state')});
-    scope(sys, 'flux [pu]: estimated, reference', [600 400 630 450], {pick, at('psi_hat'); pick, at('psi_ref')});
-    scope(sys, 'dclink [V]', [600 490 630 540], {held{5}, 1});
+    scope(sys, 'speed [rpm]: real, estimated, reference', 60, {'n', 'n_hat', 'n_ref'});
+    scope(sys, 'currents [A]', 150, {'i_u', 'i_v', 'i_w'});
+    scope(sys, 'torques [Nm]: motor, fan', 240, {'tau_m', 'tau_load'});
+    scope(sys, 'state', 330, {'state'});
+    scope(sys, 'flux [pu]: estimated, reference', 420, {'psi_hat', 'psi_ref'});
+    scope(sys, 'dclink [V]', 510, {'u_dc'});
 end
 
 % ========================================================================================================== helpers
@@ -288,16 +303,36 @@ function blk = put(source, sys, name, position, varargin)
     add_block(source, blk, 'Position', position, varargin{:});
 end
 
+function p = row(x, y, w, h)
+%ROW  Position of a block: left side at x, middle at the height y, width w, height h.
+    p = [x, y - h/2, x + w, y + h/2];
+    p([2 4]) = floor(p([2 4]));
+end
+
 function sys = subsystem(parent, name, position)
     sys = put('built-in/SubSystem', parent, name, position);
+    set_param(sys, 'ContentPreviewEnabled', 'off');
 end
 
 function blk = constant(sys, name, value, type, y)
-    blk = put('built-in/Constant', sys, name, [40 y 90 y + 30], 'Value', value, 'OutDataTypeStr', type, 'VectorParams1D', 'on');
+    blk = put('built-in/Constant', sys, name, row(40, y, 50, 30), 'Value', [type '(' value ')'], 'OutDataTypeStr', type, ...
+        'VectorParams1D', 'on');
+end
+
+function blk = convert(sys, name, type, x, y)
+    blk = put('built-in/DataTypeConversion', sys, name, row(x, y, 40, 24), 'OutDataTypeStr', type, 'ShowName', 'off');
+end
+
+function blk = mux(sys, name, position, n)
+    blk = put('built-in/Mux', sys, name, position, 'Inputs', num2str(n), 'DisplayOption', 'bar', 'ShowName', 'off');
 end
 
 function blk = connection(sys, name, position, side)
+%CONNECTION  Physical port of the subsystem, on its side 'Left' or 'Right'.
     blk = put(library_block('nesl_utility', 'Connection Port'), sys, name, position, 'Side', side);
+    if strcmp(side, 'Right')
+        set_param(blk, 'Orientation', 'left');
+    end
 end
 
 function blk = c_function(sys, name, fcn, position, ts)
@@ -306,41 +341,38 @@ function blk = c_function(sys, name, fcn, position, ts)
     set_param(blk, 'SampleTime', ts);
 end
 
-function scope(sys, name, position, from)
-%SCOPE  One axis with the signals of from: block, number of the output.
-    n = size(from, 1);
-    blk = put('built-in/Scope', sys, name, position);
-    if n == 1
-        add_line(sys, port(from{1, 1}, 'Outport', from{1, 2}), port(blk, 'Inport', 1), 'autorouting', 'smart');
-        return
-    end
-    pack = put('built-in/Mux', sys, [name ' mux'], [position(1) - 60, position(2), position(1) - 55, position(4)], ...
-        'Inputs', num2str(n), 'ShowName', 'off');
-    for k = 1:n
-        type = put('built-in/DataTypeConversion', sys, sprintf('%s %d', name, k), [position(1) - 110, position(2) + 20*k - 18, ...
-            position(1) - 80, position(2) + 20*k - 6], 'OutDataTypeStr', 'double', 'ShowName', 'off');
-        add_line(sys, port(from{k, 1}, 'Outport', from{k, 2}), port(type, 'Inport', 1), 'autorouting', 'smart');
-        add_line(sys, port(type, 'Outport', 1), port(pack, 'Inport', k), 'autorouting', 'smart');
-    end
-    join(sys, {pack, blk});
+function scope(sys, name, y, columns)
+%SCOPE  One axis with some columns of the log.
+    from = put('built-in/From', sys, ['log for ' name], row(660, y, 50, 20), 'GotoTag', 'log', 'ShowName', 'off');
+    pick = put('built-in/Selector', sys, ['columns for ' name], row(750, y, 40, 30), 'IndexMode', 'One-based', ...
+        'IndexOptions', 'Index vector (dialog)', 'InputPortWidth', 'numel(param.sim.log_names)', 'Indices', ...
+        sprintf('cellfun(@(x) find(strcmp(param.sim.log_names, x)), {''%s''})', strjoin(columns, ''', ''')), 'ShowName', 'off');
+    join(sys, {from, pick, put('built-in/Scope', sys, name, row(860, y, 30, 40))});
 end
 
-function measure(sys, from, name, y)
-%MEASURE  Physical signals (block, port, unit) to one output of the subsystem.
+function measure(sys, from, name, x)
+%MEASURE  Physical signals (block, port, unit) to one output of the subsystem: converters at x, from the height of the first port.
     n = size(from, 1);
-    out = put('built-in/Outport', sys, name, [700, y + 3, 730, y + 17]);
+    y = height(from{1, 1}, from{1, 2});
+    out = put('built-in/Outport', sys, name, row(x + 120, y + 10*(n - 1), 30, 14));
     if n > 1
-        pack = put('built-in/Mux', sys, [name ' mux'], [650, y - 10, 655, y + 30], 'Inputs', num2str(n), 'ShowName', 'off');
+        pack = mux(sys, [name ' mux'], row(x + 60, y + 10*(n - 1), 5, 20*n), n);
         join(sys, {pack, out});
     end
     for k = 1:n
         conv = put(library_block('nesl_utility', 'PS-Simulink Converter'), sys, sprintf('%s to Simulink %d', name, k), ...
-            [600, y + 25*k - 33, 620, y + 25*k - 17], 'Unit', from{k, 3}, 'ShowName', 'off');
-        tie(from{k, 1}, from{k, 2}, conv, '');
+            row(x, y + 20*(k - 1), 20, 14), 'Unit', from{k, 3}, 'ShowName', 'off');
+        a = where(from{k, 1}, from{k, 2});
+        b = where(conv);
+        if a(2) == b(2)
+            add_line(sys, [a; b]);
+        else
+            add_line(sys, [a; x - 30, a(2); x - 30, b(2); b]);
+        end
         if n > 1
             add_line(sys, port(conv, 'Outport', 1), port(pack, 'Inport', k), 'autorouting', 'smart');
         else
-            add_line(sys, port(conv, 'Outport', 1), port(out, 'Inport', 1), 'autorouting', 'smart');
+            join(sys, {conv, out});
         end
     end
 end
@@ -355,6 +387,33 @@ end
 function h = port(blk, kind, k)
     h = get_param(blk, 'PortHandles');
     h = h.(kind)(k);
+end
+
+function p = where(blk, name, k)
+%WHERE  Point [x y] of a port: 'Inport' or 'Outport' and its number, or the name of a physical port (none if it has only one).
+    if nargin == 3
+        p = get_param(port(blk, name, k), 'Position');
+        return
+    end
+    h = get_param(blk, 'PortHandles');
+    h = [h.LConn, h.RConn];
+    if nargin == 2 && ~isscalar(h)
+        h = h(strcmp(get_param(h, 'PortId'), name));
+    end
+    assert(isscalar(h), 'build_model: port of %s not found', blk);
+    p = get_param(h, 'Position');
+end
+
+function y = height(blk, name)
+%HEIGHT  Height of a physical port: the blocks beside it are placed there, so the lines are straight.
+    p = where(blk, name);
+    y = p(2);
+end
+
+function up_or_down(blk, name, y)
+%UP_OR_DOWN  Vertical wire from a physical port to a horizontal wire at the height y.
+    p = where(blk, name);
+    add_line(get_param(blk, 'Parent'), [p; p(1), y]);
 end
 
 function tag_from_output(mdl, blk, k, tag, position)
