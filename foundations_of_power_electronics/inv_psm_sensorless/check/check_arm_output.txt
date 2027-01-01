@@ -1,28 +1,44 @@
-$ python3 check_arm.py
+$ python3 check/check_arm.py
 compiled for the Cortex-M33 with -O2
-  no warnings, nothing in double precision                                               OK
-  code of the control 11.3 kB, PSM_DRIVE 892 bytes; functions of the C library: atan2f, cosf, memcpy, memset, sinf, sqrtf
-version 1, start from rest: OFF 0.000, LISTEN 0.050, ALIGN 1.640, IMPOSED 4.570, CLOSED 9.437
+  control: no warnings, nothing in double precision                                      OK
+  code of the control 12.9 kB, of bemf_obsv_ipm.c 4.1 kB; PSM_DRIVE 3120 bytes, of which BEMF_OBSV_IPM 1568
+  functions that the control takes from outside: atan2f, bemf_obsv_ipm_init, bemf_obsv_ipm_process, bemf_obsv_ipm_reset, bemf_obsv_ipm_ts, cosf, expf, memcpy, memset, sinf, sqrtf
+version 1, start from rest: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.854
+  the same states at all the samples                                                     OK
+  largest difference of a duty cycle                                                   1.2e-04  OK
+  OFF         401 samples:   104 instructions on average,   314 at most
+  LISTEN     2120 samples:   495 instructions on average,  1371 at most
+  INJECT     4315 samples:  1746 instructions on average,  2275 at most
+  CLOSED    41163 samples:  1815 instructions on average,  2078 at most
+version 1, imposed current, start from rest: OFF 0.000, LISTEN 0.050, ALIGN 1.640, IMPOSED 4.570, CLOSED 9.437
   the same states at all the samples                                                     OK
   largest difference of a duty cycle                                                   1.4e-04  OK
-  OFF         401 samples:   102 instructions on average,   302 at most
-  LISTEN    12720 samples:   487 instructions on average,  2227 at most
-  ALIGN     23437 samples:  1193 instructions on average,  1450 at most
-  IMPOSED   38939 samples:  1325 instructions on average,  1588 at most
-  CLOSED    12502 samples:  1335 instructions on average,  1474 at most
-version 1, turned backwards: OFF 0.000, LISTEN 0.050, BRAKE 0.713, IMPOSED 1.415
+  OFF         401 samples:   104 instructions on average,   314 at most
+  LISTEN    12720 samples:   498 instructions on average,  2602 at most
+  ALIGN     23437 samples:  1200 instructions on average,  1457 at most
+  IMPOSED   38939 samples:  1332 instructions on average,  1595 at most
+  CLOSED     4502 samples:  1325 instructions on average,  1475 at most
+version 1, imposed current, turned backwards: OFF 0.000, LISTEN 0.050, BRAKE 0.713, IMPOSED 1.415
   the same states at all the samples                                                     OK
   largest difference of a duty cycle                                                   2.6e-04  OK
-  OFF         401 samples:   102 instructions on average,   302 at most
-  LISTEN     5300 samples:   486 instructions on average,  1509 at most
-  BRAKE      5618 samples:  1209 instructions on average,  1964 at most
-  IMPOSED   28680 samples:  1305 instructions on average,  1546 at most
-version 2, start from rest: OFF 0.000, LISTEN 0.050, INJECT 1.640, CLOSED 2.148
+  OFF         401 samples:   104 instructions on average,   314 at most
+  LISTEN     5300 samples:   497 instructions on average,  1891 at most
+  BRAKE      5618 samples:  1218 instructions on average,  1968 at most
+  IMPOSED   28680 samples:  1312 instructions on average,  1553 at most
+version 2, SiC, start from rest: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.883
   the same states at all the samples                                                     OK
-  largest difference of a duty cycle                                                   3.3e-04  OK
-  OFF         401 samples:   102 instructions on average,   302 at most
-  LISTEN    12720 samples:   487 instructions on average,  1417 at most
-  INJECT     4064 samples:  1758 instructions on average,  2206 at most
-  CLOSED    30814 samples:  1952 instructions on average,  2216 at most
-  at 2 cycles for each instruction and 250 MHz: time of a sample, share of the 125 us  18 us, 14 %  OK
+  largest difference of a duty cycle                                                   2.1e-06  OK
+  OFF        1000 samples:   104 instructions on average,   314 at most
+  LISTEN     5300 samples:   495 instructions on average,  1371 at most
+  INJECT    11368 samples:  1756 instructions on average,  2234 at most
+  CLOSED    42331 samples:  1821 instructions on average,  2078 at most
+version 1, bemf_obsv_ipm, start from rest: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.854
+  the same states at all the samples                                                     OK
+  largest difference of a duty cycle                                                   1.2e-03  OK
+  OFF         401 samples:   104 instructions on average,   314 at most
+  LISTEN     2120 samples:   495 instructions on average,  2141 at most
+  INJECT     4315 samples:  1722 instructions on average,  2350 at most
+  CLOSED    25163 samples:  1862 instructions on average,  2128 at most
+  igbt: at 2 cycles for each instruction and 250 MHz: time of a sample, share of the 125 us 21 us, 17 %  OK
+  sic: at 2 cycles for each instruction and 250 MHz: time of a sample, share of the 50 us 21 us, 42 %  OK
 ALL CHECKS PASSED

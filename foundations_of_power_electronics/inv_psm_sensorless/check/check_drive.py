@@ -25,6 +25,7 @@ Parts: files     numbers of setup_param.m against the C code and machines.py
        lost      the source disappears while the machine is a generator
        listen    speed of the rotor measured before the start
        data      the control believes wrong values of the machine
+       idle      no torque: ripple of the current and of the estimated speed
        warm      the machine becomes 100 K warmer while it runs, then low speed
        random    machine, load, wind, source, modules, sensors, commands drawn at random
        simulink  results/*.csv, written by run_cases.m, against the same runs here
@@ -264,7 +265,7 @@ def start(a):
 
 
 def part_starts(pool, drives):
-    speeds = (-0.6, -0.3, -0.1, -0.05, -0.03, 0.0, 0.03, 0.05, 0.1, 0.2, 0.5, 1.0, 1.2)
+    speeds = (-0.6, -0.3, -0.1, -0.05, -0.03, 0.0, 0.03, 0.05, 0.1, 0.2, 0.5, 1.0, 1.2, 1.4)
     print('starts: from %d speeds, each with 4 or 8 positions of the rotor' % len(speeds))
     print('  %-10s %6s | %7s | %16s | %22s | %7s | %7s' % ('drive', 'speed', 'good', 'loop closed [s]', 'largest angle err. [deg]', 'peak', 'DC link'))
     print('  %-10s %6s | %7s | %7s %8s | %13s %10s | %7s | %7s' % ('', '[pu]', '', 'from', 'to', 'after closing', 'at the end', '[A]', '[V]'))
@@ -475,6 +476,24 @@ def part_data(pool, drives):
     chk('largest error of the angle [deg]', np.abs(used[:, :, 1]).max() < 20, '%.1f' % np.abs(used[:, :, 1]).max())
 
 
+# ---------------------------------------------------------------------------------------------------------------- idle
+def idle_run(a):
+    d, n = a
+    s, steps, r = drive.run(**DRIVES[d], t_end=6.0, n0=n, n_ref=n, n_wind=n, n_out=4)
+    end = s['t'] > 4.5
+    return never_lost(steps, r), np.abs(s['dang'][end]).max(), s['i'][end].max(), np.ptp(s['n_hat'][end])/2
+
+
+def part_idle(pool, drives):
+    print('idle: no torque, speeds without injection: what the noise of the sensors and the dead time do, largest values in 1.5 s')
+    print('  %-10s %7s | %5s | %17s | %11s | %25s' % ('drive', 'speed', 'good', 'angle error [deg]', 'current [A]', 'ripple of n_hat [r/min]'))
+    jobs = [(d, n) for d in drives for n in (15.0, 7.5, 4.5)]
+    out = pool.map(idle_run, jobs, chunksize=1)
+    for j, x in zip(jobs, out):
+        print('  %-10s %7.1f | %5s | %17.1f | %11.1f | %25.3f' % (*j, 'yes' if x[0] else 'no', *x[1:]))
+    chk('holds the speed, angle error [deg]', all(x[0] and x[1] < 5 for x in out), '%.1f' % max(x[1] for x in out))
+
+
 # ---------------------------------------------------------------------------------------------------------------- warm
 def warm_run(a):
     d, n_low, n_wind = a
@@ -621,7 +640,7 @@ def simulated(a):
 
 
 if __name__ == '__main__':
-    parts = 'files observer cases starts low saliency speed lost listen data warm random simulink'.split()
+    parts = 'files observer cases starts low saliency speed lost listen data idle warm random simulink'.split()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('parts', nargs='*', default=parts, metavar='part', help=', '.join(parts))
     p.add_argument('--drives', default=','.join(DRIVES))
