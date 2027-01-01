@@ -1,0 +1,36 @@
+rest, version 1, 288 kW, 15 r/min (1134 s of computing for 22 s)
+  states: OFF 0.000, LISTEN 0.050, ALIGN 1.640, IMPOSED 4.570, CLOSED 9.434
+  at the end: speed 15.05 r/min, estimated 15.05, angle error 0.0 deg; peak current 569.2 A; DC link 1067 to 1071 V; fault 0
+wind, version 1, 288 kW, 15 r/min (1056 s of computing for 20 s)
+  states: OFF 0.000, LISTEN 0.050, BRAKE 0.713, IMPOSED 1.413, CLOSED 8.980
+  at the end: speed 15.09 r/min, estimated 15.09, angle error -0.1 deg; peak current 569.5 A; DC link 1067 to 1071 V; fault 0
+coast, version 1, 288 kW, 15 r/min (578 s of computing for 12 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.315
+  at the end: speed 15.01 r/min, estimated 15.01, angle error -0.6 deg; peak current 520.9 A; DC link 1070 to 1072 V; fault 0
+dip, version 1, 288 kW, 15 r/min (277 s of computing for 6 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.315
+  at the end: speed 13.95 r/min, estimated 13.92, angle error 0.3 deg; peak current 546.7 A; DC link 900 to 1186 V; fault 0
+slow_down, version 1, 288 kW, 15 r/min (473 s of computing for 10 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.315
+  at the end: speed 7.35 r/min, estimated 7.34, angle error -0.1 deg; peak current 494.8 A; DC link 1069 to 1071 V; fault 0
+stop, version 1, 288 kW, 15 r/min (393 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.554
+  at the end: speed 1.49 r/min, estimated 1.49, angle error 0.0 deg; peak current 569.4 A; DC link 1069 to 1071 V; fault 0
+rest, version 2, 288 kW, 15 r/min (1187 s of computing for 22 s)
+  states: OFF 0.000, LISTEN 0.050, INJECT 1.640, CLOSED 2.126
+  at the end: speed 15.00 r/min, estimated 15.01, angle error 0.1 deg; peak current 533.6 A; DC link 1067 to 1071 V; fault 0
+wind, version 2, 288 kW, 15 r/min (1114 s of computing for 20 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.713
+  at the end: speed 15.01 r/min, estimated 15.01, angle error 0.0 deg; peak current 551.4 A; DC link 1067 to 1070 V; fault 0
+coast, version 2, 288 kW, 15 r/min (584 s of computing for 12 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.315
+  at the end: speed 15.01 r/min, estimated 15.01, angle error -0.6 deg; peak current 490.2 A; DC link 1070 to 1072 V; fault 0
+dip, version 2, 288 kW, 15 r/min (298 s of computing for 6 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.315
+  at the end: speed 14.04 r/min, estimated 14.01, angle error 0.3 deg; peak current 527.9 A; DC link 900 to 1186 V; fault 0
+slow_down, version 2, 288 kW, 15 r/min (491 s of computing for 10 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.315
+  at the end: speed 7.40 r/min, estimated 7.39, angle error -0.0 deg; peak current 460.9 A; DC link 1069 to 1072 V; fault 0
+stop, version 2, 288 kW, 15 r/min (409 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.554
+  at the end: speed -0.02 r/min, estimated -0.02, angle error -0.3 deg; peak current 576.6 A; DC link 1068 to 1072 V; fault 0
