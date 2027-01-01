@@ -20,7 +20,7 @@
 |---|---|
 | 1 | Add the `library` repository to the MATLAB path (the init script looks for `C:\github\library`). It must contain `bemf_obsv_ipm.c`, in `user_defined_functions/ccaller`. |
 | 2 | Choose what to simulate in `init_model.m` and run it (fills `param`, opens the model). |
-| 3 | Run the simulation, then `plotting_results.m`. One simulated second takes 15 to 35 s with the IGBT, 30 to 50 s with SiC. |
+| 3 | Run the simulation, then `plotting_results.m`. One simulated second takes 10 s with the IGBT, 27 s if four MATLAB run at once; with SiC 31 s with two at once. Compiling takes about 100 s. |
 
 | Choice | Values |
 |---|---|
