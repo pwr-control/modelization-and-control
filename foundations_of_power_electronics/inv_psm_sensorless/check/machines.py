@@ -30,7 +30,7 @@ INVERTER = dict(i_max=800.0, i_trip=1200.0, i_zero=10.0, m_max=0.98, udc_low=700
                 udc_top=1200.0, udc_span=120.0, p_back=1e6)
 # carrier [Hz], step of the circuit [s], dead time [s], resistance of the switches, diodes [V], [ohm]; frequency of the injection [Hz]
 MODULES = {'igbt': dict(f=4e3, tc=1e-6, dead=3e-6, ron=1.85e-3, vf=0.35, rd=1.85e-3, f_inject=500.0),
-           'sic': dict(f=10e3, tc=0.5e-6, dead=1.5e-6, ron=2.39e-3, vf=2.29, rd=2.24e-3, f_inject=1000.0)}
+           'sic': dict(f=10e3, tc=0.5e-6, dead=1.5e-6, ron=2.39e-3, vf=2.29, rd=2.24e-3, f_inject=500.0)}
 SENSORS = dict(noise=1.3, off=(1.0, -0.5, -0.5), gain=1.005, lsb=1049.835/2048)
 U_INJECT = {1: 0.8, 2: 0.4}                                     # pu: amplitude of the injected voltage for the two versions
 

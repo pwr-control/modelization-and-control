@@ -20,6 +20,7 @@ Parts: files     numbers of setup_param.m against the C code and machines.py
        cases     the cases of the model
        starts    starts from many speeds and positions of the rotor
        low       injection: zero speed with the rated torque, low speed, a reversal
+       inject    frequency of the injected voltage
        saliency  injection with version 1: how close may Ld and Lq be?
        speed     steady error of the speed that the control uses and of the state w_hat of psm_obsv alone
        lost      the source disappears while the machine is a generator
@@ -314,6 +315,29 @@ def part_low(pool, drives):
     goal = [LOW[k].get('change', (0, LOW[k]['n_ref']))[1] for _, k in jobs]
     chk('speed at the end, never lost', all(x[0] and abs(x[1] - n) < 0.15 for x, n in zip(out, goal)))
     chk('largest error of the angle [deg]', max(x[3] for x in out) < 10, '%.1f' % max(x[3] for x in out))
+
+
+# -------------------------------------------------------------------------------------------------------------- inject
+def inject_run(a):
+    """start from rest: its first 5 s, where the injection gives the angle"""
+    d, f, k = a
+    s, steps, r = drive.run(**DRIVES[d], t_end=5.0, theta0=k*np.pi/4 + 0.1, seed=k + 1, n_out=1, set_=dict(f_inject=f))
+    t = first(steps, drive.CLOSED)
+    return never_lost(steps, r), t, np.abs(s['dang'][s['t'] > t + 0.1]).max()
+
+
+def part_inject(pool, drives):
+    print('inject: frequency of the injected voltage, 8 starts from rest for each; the model uses 500 Hz')
+    print('  %-10s %14s | %5s | %15s | %25s' % ('drive', 'frequency [Hz]', 'good', 'loop closed [s]', 'largest angle error [deg]'))
+    print('  %-10s %14s | %5s | %7s %7s | %12s %12s' % ('', '', '', 'from', 'to', 'median', 'of all'))
+    jobs = [(d, f) for d in drives if 'start' not in DRIVES[d] for f in (500.0, 1000.0)]
+    r = iter(pool.map(inject_run, [(*j, k) for j in jobs for k in range(8)], chunksize=1))
+    worst = 0
+    for d, f in jobs:
+        x = np.array([next(r) for _ in range(8)], float)
+        print('  %-10s %14.0f | %d / 8 | %7.2f %7.2f | %12.1f %12.1f' % (d, f, x[:, 0].sum(), x[:, 1].min(), x[:, 1].max(), np.median(x[:, 2]), x[:, 2].max()))
+        worst = max(worst, x[:, 2].max(), 99*(x[:, 0].sum() < 8))
+    chk('all arrive, largest error of the angle [deg]', worst < 10, '%.1f' % worst)
 
 
 # ------------------------------------------------------------------------------------------------------------ saliency
@@ -670,7 +694,7 @@ def simulated(a):
 
 
 if __name__ == '__main__':
-    parts = 'files observer cases starts low saliency speed lost listen data idle offset warm random simulink'.split()
+    parts = 'files observer cases starts low inject saliency speed lost listen data idle offset warm random simulink'.split()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('parts', nargs='*', default=parts, metavar='part', help=', '.join(parts))
     p.add_argument('--drives', default=','.join(DRIVES))

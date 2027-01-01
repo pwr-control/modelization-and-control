@@ -59,7 +59,7 @@ function param = setup_param(case_name, version, modules, start, observer)
             param.inv.Ron = 2.39e-3;
             param.inv.Vf = 2.29;
             param.inv.Rd = 2.24e-3;
-            param.ctrl.f_inject = 1000;
+            param.ctrl.f_inject = 500;
         otherwise
             error('setup_param: modules %s not known', modules);
     end
