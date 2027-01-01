@@ -26,6 +26,7 @@ Parts: files     numbers of setup_param.m against the C code and machines.py
        listen    speed of the rotor measured before the start
        data      the control believes wrong values of the machine
        idle      no torque: ripple of the current and of the estimated speed
+       offset    hardly any current while the source is missing: dead time, offset of the current sensors and the angle
        warm      the machine becomes 100 K warmer while it runs, then low speed
        random    machine, load, wind, source, modules, sensors, commands drawn at random
        simulink  results/*.csv, written by run_cases.m, against the same runs here
@@ -494,6 +495,33 @@ def part_idle(pool, drives):
     chk('holds the speed, angle error [deg]', all(x[0] and x[1] < 5 for x in out), '%.1f' % max(x[1] for x in out))
 
 
+# -------------------------------------------------------------------------------------------------------------- offset
+OFFSET = {'as in the model': {}, 'no offset': dict(bridge=dict(off=(0.0, 0.0, 0.0))),
+          'no dead time': dict(bridge=dict(dead=0.0), inverter=dict(t_dead=0.0)),
+          'fb_p 0.3': dict(set_=dict(fb_p=0.3)), 'fb_p 0.4': dict(set_=dict(fb_p=0.4)), 'fb_p 0.6': dict(set_=dict(fb_p=0.6))}
+
+
+def offset_run(a):
+    d, name = a
+    run, change = case(d, 'dip'), OFFSET[name]
+    s, steps, r = drive.run(**{**run, **change, 'inverter': {**run['inverter'], **change.get('inverter', {})}}, n_out=2)
+    missing = (s['t'] > 2.1) & (s['t'] < 3.0)
+    return never_lost(steps, r), np.abs(s['dang'][s['t'] > first(steps, drive.CLOSED) + 0.1]).max(), s['i'][missing].max()
+
+
+def part_offset(pool, drives):
+    print('offset: the source is missing for 1 s (case dip) and there is hardly any current. Largest error of the angle in degrees: as in')
+    print('  the model, without offset of the current sensors, without dead time, and with more feedback fb_p of the flux of bemf_obsv_ipm')
+    names = [[k for k in OFFSET if 'bemf' in d or 'fb_p' not in k] for d in drives]
+    jobs = [(d, k) for d, ks in zip(drives, names) for k in ks]
+    out = dict(zip(jobs, pool.map(offset_run, jobs, chunksize=1)))
+    print('  %-10s | %s | %20s' % ('drive', ' | '.join('%15s' % k for k in OFFSET), 'current, missing [A]'))
+    for d in drives:
+        print('  %-10s | %s | %20.1f' % (d, ' | '.join('%15s' % ('%.1f' % out[d, k][1] if (d, k) in out else '') for k in OFFSET),
+                                         out[d, 'as in the model'][2]))
+    chk('holds the speed, angle error [deg]', all(x[0] and x[1] < 12 for x in out.values()), '%.1f' % max(x[1] for x in out.values()))
+
+
 # ---------------------------------------------------------------------------------------------------------------- warm
 def warm_run(a):
     d, n_low, n_wind = a
@@ -640,7 +668,7 @@ def simulated(a):
 
 
 if __name__ == '__main__':
-    parts = 'files observer cases starts low saliency speed lost listen data idle warm random simulink'.split()
+    parts = 'files observer cases starts low saliency speed lost listen data idle offset warm random simulink'.split()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('parts', nargs='*', default=parts, metavar='part', help=', '.join(parts))
     p.add_argument('--drives', default=','.join(DRIVES))
