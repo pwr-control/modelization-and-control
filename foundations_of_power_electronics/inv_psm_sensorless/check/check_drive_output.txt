@@ -1,0 +1,208 @@
+$ python3 check_drive.py files observer cases starts low lost data warm
+files
+  wrapper: names and order of psm_data_t                                               7 values  OK
+  wrapper: names and order of psm_inverter_t                                           14 values  OK
+  wrapper: names and order of psm_settings_t                                           34 values  OK
+  log: signals of param.sim.log_drive are outputs of the wrapper                         OK
+  version 1, settings: names and order of psm_settings_t, values of psm_settings_default()   OK
+  version 1, machine: setup_param.m = machines.py                                        OK
+  version 2, settings: names and order of psm_settings_t, values of psm_settings_default()   OK
+  version 2, machine: setup_param.m = machines.py                                        OK
+  inverter: names and order of psm_inverter_t, setup_param.m = machines.py               OK
+  turbine, source, sensors, bridge: setup_param.m = machines.py                          OK
+  case rest: setup_param.m = CASES of this file                                          OK
+  case wind: setup_param.m = CASES of this file                                          OK
+  case coast: setup_param.m = CASES of this file                                         OK
+  case dip: setup_param.m = CASES of this file                                           OK
+  case slow_down: setup_param.m = CASES of this file                                     OK
+  case stop: setup_param.m = CASES of this file                                          OK
+observer: psm_obsv.c in single precision against the vectors of the note (Python, double precision), 200 steps for each block
+  version_1_low_saliency: gains                                                          OK
+    largest difference: angle 1.9e-06 rad, speed 5.7e-07, current 9.6e-07, flux 1.0e-05, chi 5.1e-07 pu, x0 3.4e-06 rad/s
+  version_1_low_saliency: same states, block after block                                 OK
+  version_2_salient: gains                                                               OK
+    largest difference: angle 2.3e-06 rad, speed 6.6e-07, current 2.3e-06, flux 5.0e-06, chi 5.7e-07 pu, x0 4.1e-06 rad/s
+  version_2_salient: same states, block after block                                      OK
+cases: those of setup_param.m; n in r/min, torque in kNm, error of the angle of the magnets in degrees
+            case      | closed | speed at the end | torque |     angle error |   peak |   DC link | states
+                      |    [s] |    real   estim. | at end | largest  at end |    [A] |       [V] |
+  version 1 rest      |   9.44 |   15.05    15.05 |    183 |     0.7     0.1 |    571 | 1066-1072 | OFF LISTEN ALIGN IMPOSED CLOSED
+  version 1 wind      |   8.96 |   15.09    15.09 |    195 |     1.0     0.2 |    571 | 1066-1072 | OFF LISTEN BRAKE IMPOSED CLOSED
+  version 1 coast     |   0.32 |   15.01    15.01 |   -182 |     3.1     0.6 |    523 | 1069-1073 | OFF LISTEN CLOSED
+  version 1 dip       |   0.32 |   13.95    13.92 |    190 |     1.2     0.3 |    549 |  900-1196 | OFF LISTEN CLOSED
+  version 1 slow_down |   0.32 |    7.35     7.34 |   -136 |     1.5     0.2 |    496 | 1069-1072 | OFF LISTEN CLOSED
+  version 1 stop      |   0.55 |    1.49     1.49 |   -180 |     7.0     0.4 |    570 | 1069-1072 | OFF LISTEN CLOSED
+  version 2 rest      |   2.15 |   15.00    15.00 |    183 |     3.0     0.1 |    535 | 1066-1071 | OFF LISTEN INJECT CLOSED
+  version 2 wind      |   0.71 |   15.01    15.01 |    192 |     3.2     0.2 |    551 | 1066-1071 | OFF LISTEN CLOSED
+  version 2 coast     |   0.32 |   15.01    15.01 |   -182 |     3.1     0.6 |    492 | 1069-1073 | OFF LISTEN CLOSED
+  version 2 dip       |   0.32 |   14.04    14.01 |    189 |     1.5     0.3 |    528 |  900-1196 | OFF LISTEN CLOSED
+  version 2 slow_down |   0.32 |    7.40     7.39 |   -135 |     1.7     0.3 |    461 | 1069-1073 | OFF LISTEN CLOSED
+  version 2 stop      |   0.55 |   -0.01    -0.02 |   -183 |     7.1     2.7 |    577 | 1068-1073 | OFF LISTEN CLOSED
+  closed loop at the end, no fault                                                       OK
+  largest error of the angle [deg]                                                     7.1  OK
+  largest current [A], limit of the control 568                                        577  OK
+starts: from every speed with 8 positions of the rotor
+             speed |    good |  loop closed [s] | largest angle err. [deg] |    peak | DC link
+              [pu] |         |    from       to | after closing at the end |     [A] |     [V]
+  version 1  -0.60 |   8/  8 |   10.17    10.21 |           1.2        0.2 |     572 |    1073
+  version 1  -0.30 |   8/  8 |    9.14     9.18 |           1.1        0.4 |     516 |    1073
+  version 1  -0.10 |   8/  8 |    9.20     9.22 |           1.0        0.1 |     439 |    1071
+  version 1  -0.05 |   8/  8 |    7.94     8.01 |           1.1        0.1 |     440 |    1071
+  version 1  -0.03 |   8/  8 |    8.42    10.27 |           1.2        0.3 |     442 |    1073
+  version 1   0.00 |   8/  8 |    8.41     9.57 |           1.3        0.2 |     442 |    1073
+  version 1   0.03 |   8/  8 |    8.54     9.41 |           1.1        0.2 |     443 |    1073
+  version 1   0.05 |   8/  8 |    6.07     6.16 |           1.6        0.2 |     444 |    1071
+  version 1   0.10 |   8/  8 |    4.42     4.46 |           1.7        0.1 |     566 |    1071
+  version 1   0.20 |   8/  8 |    0.73     0.74 |           9.7        0.7 |     202 |    1070
+  version 1   0.50 |   8/  8 |    0.33     0.33 |           4.7        0.2 |     333 |    1070
+  version 1   1.00 |   8/  8 |    0.32     0.32 |           4.3        0.3 |     446 |    1071
+  version 1   1.20 |   8/  8 |    0.32     0.32 |           4.7        0.3 |     325 |    1072
+  version 2  -0.60 |   8/  8 |    0.32     0.32 |           2.6        0.8 |     146 |    1071
+  version 2  -0.30 |   8/  8 |    0.50     0.51 |           5.0        1.2 |     201 |    1071
+  version 2  -0.10 |   8/  8 |    1.40     1.43 |           6.8        2.3 |     216 |    1071
+  version 2  -0.05 |   8/  8 |    1.64     1.64 |           7.0        1.5 |     220 |    1071
+  version 2  -0.03 |   8/  8 |    2.10     2.22 |           3.4        1.9 |     278 |    1071
+  version 2   0.00 |   8/  8 |    2.05     2.19 |           3.3        0.4 |     268 |    1071
+  version 2   0.03 |   8/  8 |    2.12     2.30 |           3.5        1.6 |     268 |    1071
+  version 2   0.05 |   8/  8 |    1.64     1.64 |           6.2        0.5 |     223 |    1071
+  version 2   0.10 |   8/  8 |    1.40     1.43 |           6.7        0.2 |     230 |    1071
+  version 2   0.20 |   8/  8 |    0.73     0.74 |           2.6        0.2 |     275 |    1071
+  version 2   0.50 |   8/  8 |    0.33     0.33 |           5.3        0.2 |     324 |    1071
+  version 2   1.00 |   8/  8 |    0.32     0.32 |           4.5        0.2 |     433 |    1071
+  version 2   1.20 |   8/  8 |    0.32     0.32 |           5.0        0.3 |     319 |    1071
+  all arrive                                                                           208 of 208  OK
+  at the first attempt                                                                   OK
+  largest error of the angle after the closing of the loop [deg]                       9.7  OK
+low: version 2 near zero speed, from rest; the injection is on below 3.3 r/min
+  reference and wind                   |    speed   torque | angle error [deg] | speed error |    peak
+                                       |  [r/min]    [kNm] |  largest   at end |     [r/min] |     [A]
+  from 4.5 to -4.5 r/min               |   -4.366      -75 |      3.0      0.4 |        0.14 |     245
+  zero, wind 15 r/min (rated torque)   |    0.003     -183 |      7.0      4.1 |        0.23 |     577
+  zero, wind -15 r/min                 |   -0.004      183 |      6.0      5.2 |        0.22 |     577
+  0.75 r/min, wind -12 r/min           |    0.751      119 |      6.4      3.0 |        0.15 |     488
+  0.75 r/min, wind 15 r/min            |    0.751     -182 |      5.4      4.4 |        0.23 |     577
+  2.25 r/min, wind 15 r/min            |    2.251     -178 |      3.5      2.1 |        0.19 |     444
+  2.25 r/min, wind -12 r/min           |    2.256      123 |      6.4      2.1 |        0.16 |     488
+  speed at the end, never lost                                                           OK
+  largest error of the angle [deg]                                                     7.0  OK
+lost: the source disappears while the machine is a generator: largest voltage of the DC link [V], without brake chopper
+            torque    |   0.2   0.4   0.5   0.6   0.7   0.8   0.9   1.0
+  version 1 15.0 r/min |  1202  1209  1221  1239  1261  1283 fault fault
+  version 1  9.0 r/min |  1202  1202  1202  1204  1214  1227  1242  1259
+  version 1  4.5 r/min |  1202  1202  1202  1202  1202  1206  1218  1231
+  version 2 15.0 r/min |  1202  1234  1257  1285 fault fault fault fault
+  version 2  9.0 r/min |  1202  1207  1219  1235  1254  1275  1298 fault
+  version 2  4.5 r/min |  1200  1202  1206  1216  1230  1244  1260  1279
+  no fault up to half of the rated torque                                                OK
+data: the control believes values of the machine that are wrong; error of the angle in degrees after 6 s, without and with
+  the wind that gives the rated torque to the generator. In brackets the error of the speed in % of the rated one
+            believed       |    15 r/min, motor |   15 r/min, gener. | 4.5 r/min, no load |  4.5 r/min, gener.
+  version 1 right values   |      0.3 ( -0.03)  |     -0.2 (  0.03)  |      0.1 ( -0.00)  |     -0.8 (  0.03) 
+  version 1 rs +30 %       |      0.0 ( -0.03)  |     -0.2 (  0.03)  |     -0.0 ( -0.00)  |     -0.3 (  0.03) 
+  version 1 rs -30 %       |      0.5 ( -0.03)  |     -0.3 (  0.03)  |      0.2 ( -0.00)  |     -1.3 (  0.03) 
+  version 1 ld +20 %       |      0.3 ( -0.03)  |     -0.2 (  0.03)  |      0.1 ( -0.00)  |     -0.7 (  0.03) 
+  version 1 ld -20 %       |      0.1 ( -0.03)  |     -0.4 (  0.03)  |      0.1 ( -0.00)  |     -1.1 (  0.03) 
+  version 1 lq +20 %       |     -4.7 ( -0.03)  |      4.4 (  0.03)  |     -0.5 ( -0.00)  |      3.7 (  0.03) 
+  version 1 lq -20 %       |      5.2 ( -0.03)  |     -5.0 (  0.03)  |      0.6 ( -0.00)  |     -5.6 (  0.03) 
+  version 1 psi_m +10 %    |      0.3 ( -0.03)  |     -0.2 (  0.03)  |      0.1 ( -0.00)  |     -1.7 (  0.03) 
+  version 1 psi_m -10 %    |      0.6 ( -0.03)  |      0.6 (  0.03)  |      0.9 ( -0.00)  |      1.0 (  0.02) 
+  version 1 ld = lq        |      0.3 ( -0.03)  |     -0.2 (  0.03)  |      0.1 (  0.00)  |     -0.7 (  0.03) 
+  version 2 right values   |      0.2 ( -0.02)  |     -0.2 (  0.02)  |     -0.2 ( -0.00)  |     -0.8 (  0.03) 
+  version 2 rs +30 %       |     -0.2 ( -0.02)  |     -0.3 (  0.02)  |     -0.3 ( -0.00)  |     -0.7 (  0.02) 
+  version 2 rs -30 %       |      0.6 ( -0.02)  |     -0.1 (  0.02)  |     -0.1 ( -0.00)  |     -0.8 (  0.03) 
+  version 2 ld +20 %       |      0.4 ( -0.02)  |     -0.0 (  0.02)  |     -0.2 ( -0.00)  |     -0.5 (  0.02) 
+  version 2 ld -20 %       |     -0.0 ( -0.02)  |     -0.4 (  0.02)  |     -0.2 ( -0.00)  |     -1.2 (  0.03) 
+  version 2 lq +20 %       |     -7.1 ( -0.02)  |      6.0 (  0.03)  |     -1.1 ( -0.00)  |      5.1 (  0.03) 
+  version 2 lq -20 %       |      7.5 ( -0.03)  |     -6.7 (  0.03)  |      0.7 ( -0.00)  |     -7.1 (  0.02) 
+  version 2 psi_m +10 %    |      0.2 ( -0.02)  |     -0.2 (  0.02)  |     -0.2 ( -0.00)  |     -1.7 (  0.03) 
+  version 2 psi_m -10 %    |      0.5 ( -0.02)  |      0.6 (  0.02)  |      0.9 ( -0.00)  |      1.0 (  0.02) 
+  closed loop all the time                                                               OK
+  largest error of the angle [deg]                                                     7.5  OK
+warm: resistance 1.39 times larger and flux 10 % smaller (+100 K) from one sample to the next at 7.5 r/min, then a low speed
+              speed    wind |  good |      real        error |  angle at end   largest
+  version 1     3.0     0.0 |   yes |     2.993       -0.001 |          -0.4       6.6
+  version 1     3.0    12.0 |   yes |     2.993       -0.001 |           0.2      10.0
+  version 1     1.5     0.0 |   yes |     1.484        0.002 |           0.2      20.2
+  version 1     1.5    12.0 |   yes |     1.479        0.001 |           0.5      10.0
+  version 2     3.0     0.0 |   yes |     2.992        0.003 |           0.3       6.0
+  version 2     3.0    12.0 |   yes |     2.997       -0.001 |           0.6      10.4
+  version 2     1.5     0.0 |   yes |     1.484       -0.002 |          -0.2       6.0
+  version 2     1.5    12.0 |   yes |     1.486       -0.001 |          -0.0      10.4
+  holds the speed                                                                        OK
+  largest error of the angle [deg]                                                     20.2  OK
+ALL CHECKS PASSED
+$ python3 check_drive.py listen --runs 40
+listen: speed and flux of the rotor before the start, 40 runs for each speed, circuit as in the part random
+   start | speed at the end |     error of the speed |         quality |  turning |      flux/true | time [s]
+   -1.00 |  -0.935   -0.935 |    -0.0279     -0.0262 |    1.00    1.00 |   40/ 40 |  0.877   0.994 | 0.27
+   -0.50 |  -0.482   -0.482 |    -0.0090     -0.0066 |    1.00    1.00 |   40/ 40 |  0.885   1.009 | 0.28
+   -0.20 |  -0.193   -0.193 |    -0.0052     -0.0017 |    1.00    1.00 |   40/ 40 |                | 0.69
+   -0.10 |  -0.095   -0.095 |    -0.0039     -0.0006 |    0.98    0.99 |   40/ 40 |                | 1.39
+   -0.05 |  -0.047   -0.047 |    -0.0056      0.0033 |    0.93    0.98 |   40/ 40 |                | 1.59
+   -0.02 |  -0.018   -0.017 |        nan         nan |    0.50    0.74 |    0/ 40 |                | 1.59
+    0.00 |  -0.000    0.000 |        nan         nan |    0.00    0.06 |    0/ 40 |                | 1.59
+    0.02 |   0.017    0.019 |        nan         nan |    0.44    0.78 |    0/ 40 |                | 1.59
+    0.05 |   0.047    0.047 |    -0.0007      0.0082 |    0.92    0.98 |   40/ 40 |                | 1.59
+    0.10 |   0.095    0.095 |     0.0012      0.0042 |    0.97    0.99 |   40/ 40 |                | 1.39
+    0.20 |   0.193    0.193 |     0.0022      0.0051 |    1.00    1.00 |   40/ 40 |                | 0.69
+    0.50 |   0.482    0.482 |     0.0068      0.0094 |    1.00    1.00 |   40/ 40 |  0.898   1.007 | 0.28
+    1.00 |   0.935    0.935 |     0.0264      0.0282 |    1.00    1.00 |   40/ 40 |  0.880   0.986 | 0.27
+    1.20 |   1.107    1.107 |     0.0373      0.0385 |    1.00    1.00 |   40/ 40 |  0.878   0.988 | 0.27
+  from 0.05 pu on: seen, with the right speed (the mean of the time: the rotor slows down)   OK
+  a rotor at rest is never taken as turning                                              OK
+ALL CHECKS PASSED
+$ python3 check_drive.py random --runs 40 --kinds rest
+random: 40 runs of each kind for each version. True values over those that the control believes: resistance 0.9 to 1.4,
+  Ld 0.85 to 1.1, Lq 0.8 to 1.1, flux 0.9 to 1.02; inertia 0.5 to 2 times, breakaway torque 1 to 20 kNm, DC source 1020 to
+  1100 V, drop of the diodes, noise 0.5 to 2 A rms, offsets to 1.5 A and gain of the sensors, position of the rotor
+            run                                              |  arrived    at the  largest    angle    speed  DC link
+                                                             |          first try cur. [A]    [deg]  [r/min]      [V]
+  version 1 start from rest                                  |   40/ 40    40/ 40      574      4.0    0.009     1102
+  rest, version 1: all arrive                                                            OK
+  version 2 start from rest                                  |   40/ 40    40/ 40      574      9.5    0.010     1101
+  rest, version 2: all arrive                                                            OK
+ALL CHECKS PASSED
+$ python3 check_drive.py random --runs 40 --kinds wind
+random: 40 runs of each kind for each version. True values over those that the control believes: resistance 0.9 to 1.4,
+  Ld 0.85 to 1.1, Lq 0.8 to 1.1, flux 0.9 to 1.02; inertia 0.5 to 2 times, breakaway torque 1 to 20 kNm, DC source 1020 to
+  1100 V, drop of the diodes, noise 0.5 to 2 A rms, offsets to 1.5 A and gain of the sensors, position of the rotor
+            run                                              |  arrived    at the  largest    angle    speed  DC link
+                                                             |          first try cur. [A]    [deg]  [r/min]      [V]
+  version 1 turned backwards by the wind, 0.05 to 0.5 pu     |   40/ 40    40/ 40      576      3.1    0.002     1101
+  wind, version 1: all arrive                                                            OK
+  version 2 turned backwards by the wind, 0.05 to 0.5 pu     |   40/ 40    40/ 40      461      4.5    0.001     1101
+  wind, version 2: all arrive                                                            OK
+ALL CHECKS PASSED
+$ python3 check_drive.py random --runs 40 --kinds coast
+random: 40 runs of each kind for each version. True values over those that the control believes: resistance 0.9 to 1.4,
+  Ld 0.85 to 1.1, Lq 0.8 to 1.1, flux 0.9 to 1.02; inertia 0.5 to 2 times, breakaway torque 1 to 20 kNm, DC source 1020 to
+  1100 V, drop of the diodes, noise 0.5 to 2 A rms, offsets to 1.5 A and gain of the sensors, position of the rotor
+            run                                              |  arrived    at the  largest    angle    speed  DC link
+                                                             |          first try cur. [A]    [deg]  [r/min]      [V]
+  version 1 turning forwards, 0.05 to 1.3 pu, wind           |   40/ 40    40/ 40      575      3.7    0.006     1115
+  coast, version 1: all arrive                                                           OK
+  version 2 turning forwards, 0.05 to 1.3 pu, wind           |   40/ 40    40/ 40      572      5.6    0.006     1092
+  coast, version 2: all arrive                                                           OK
+ALL CHECKS PASSED
+$ python3 check_drive.py random --runs 40 --kinds dip
+random: 40 runs of each kind for each version. True values over those that the control believes: resistance 0.9 to 1.4,
+  Ld 0.85 to 1.1, Lq 0.8 to 1.1, flux 0.9 to 1.02; inertia 0.5 to 2 times, breakaway torque 1 to 20 kNm, DC source 1020 to
+  1100 V, drop of the diodes, noise 0.5 to 2 A rms, offsets to 1.5 A and gain of the sensors, position of the rotor
+            run                                              |  arrived    at the  largest    angle    speed  DC link
+                                                             |          first try cur. [A]    [deg]  [r/min]      [V]
+  version 1 source missing for 10 ms to 3 s, torque > -0.7 pu |   40/ 40    40/ 40      467      3.4    0.001     1241
+  dip, version 1: all arrive                                                             OK
+  version 2 source missing for 10 ms to 3 s, torque > -0.7 pu |   40/ 40    40/ 40      396      6.1    0.001     1251
+  dip, version 2: all arrive                                                             OK
+ALL CHECKS PASSED
+$ python3 check_drive.py random --runs 40 --kinds restart
+random: 40 runs of each kind for each version. True values over those that the control believes: resistance 0.9 to 1.4,
+  Ld 0.85 to 1.1, Lq 0.8 to 1.1, flux 0.9 to 1.02; inertia 0.5 to 2 times, breakaway torque 1 to 20 kNm, DC source 1020 to
+  1100 V, drop of the diodes, noise 0.5 to 2 A rms, offsets to 1.5 A and gain of the sensors, position of the rotor
+            run                                              |  arrived    at the  largest    angle    speed  DC link
+                                                             |          first try cur. [A]    [deg]  [r/min]      [V]
+  version 1 stop and new start after 10 ms to 4 s            |   40/ 40    40/ 40      574      3.8    0.001     1105
+  restart, version 1: all arrive                                                         OK
+  version 2 stop and new start after 10 ms to 4 s            |   40/ 40    40/ 40      573      6.4    0.002     1111
+  restart, version 2: all arrive                                                         OK
+ALL CHECKS PASSED

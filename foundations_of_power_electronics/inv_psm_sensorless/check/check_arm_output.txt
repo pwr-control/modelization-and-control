@@ -1,0 +1,28 @@
+$ python3 check_arm.py
+compiled for the Cortex-M33 with -O2
+  no warnings, nothing in double precision                                               OK
+  code of the control 11.3 kB, PSM_DRIVE 892 bytes; functions of the C library: atan2f, cosf, memcpy, memset, sinf, sqrtf
+version 1, start from rest: OFF 0.000, LISTEN 0.050, ALIGN 1.640, IMPOSED 4.570, CLOSED 9.437
+  the same states at all the samples                                                     OK
+  largest difference of a duty cycle                                                   1.4e-04  OK
+  OFF         401 samples:   102 instructions on average,   302 at most
+  LISTEN    12720 samples:   487 instructions on average,  2227 at most
+  ALIGN     23437 samples:  1193 instructions on average,  1450 at most
+  IMPOSED   38939 samples:  1325 instructions on average,  1588 at most
+  CLOSED    12502 samples:  1335 instructions on average,  1474 at most
+version 1, turned backwards: OFF 0.000, LISTEN 0.050, BRAKE 0.713, IMPOSED 1.415
+  the same states at all the samples                                                     OK
+  largest difference of a duty cycle                                                   2.6e-04  OK
+  OFF         401 samples:   102 instructions on average,   302 at most
+  LISTEN     5300 samples:   486 instructions on average,  1509 at most
+  BRAKE      5618 samples:  1209 instructions on average,  1964 at most
+  IMPOSED   28680 samples:  1305 instructions on average,  1546 at most
+version 2, start from rest: OFF 0.000, LISTEN 0.050, INJECT 1.640, CLOSED 2.148
+  the same states at all the samples                                                     OK
+  largest difference of a duty cycle                                                   3.3e-04  OK
+  OFF         401 samples:   102 instructions on average,   302 at most
+  LISTEN    12720 samples:   487 instructions on average,  1417 at most
+  INJECT     4064 samples:  1758 instructions on average,  2206 at most
+  CLOSED    30814 samples:  1952 instructions on average,  2216 at most
+  at 2 cycles for each instruction and 250 MHz: time of a sample, share of the 125 us  18 us, 14 %  OK
+ALL CHECKS PASSED
