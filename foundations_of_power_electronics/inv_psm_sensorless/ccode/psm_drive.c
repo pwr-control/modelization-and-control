@@ -185,24 +185,16 @@ static void start_observer(PSM_DRIVE *d, float angle, float w)
 	d->w = d->w_hat = w;
 }
 
-/* the observer of the library has its own way to see if the rotor turns; LISTEN has done it already, so it starts from the state after that:
+/* the observer of the library can see by itself if the rotor turns, but LISTEN has done it already, so it starts from the state after that:
  * BEMF_OBSV_IPM_RUN with this angle and this speed, or BEMF_OBSV_IPM_FIND, the search of the axis */
 static void start_library(PSM_DRIVE *d, float angle, float w, int start_state)
 {
 	BEMF_OBSV_IPM *b = &d->bemf;
-	const PSM_VEC psi = psm_scale(psm_unit(angle), d->par.psi_m);
 
 	bemf_obsv_ipm_reset(b);
-	b->start_state = start_state;
 	b->motorc_psi_m_norm = d->par.psi_m;
-	b->theta_hat = angle;
-	b->omega_hat = b->omega_hat_flt = w;
-	b->psi_r_alpha_hat = b->psi_r_alpha_hat_hat = psi.x;
-	b->psi_r_beta_hat = b->psi_r_beta_hat_hat = psi.y;
-	b->psi_lq_alpha_hat = d->par.lq*d->i.x;
-	b->psi_lq_beta_hat = d->par.lq*d->i.y;
-	b->psi_s_alpha_hat = psi.x + b->psi_lq_alpha_hat;
-	b->psi_s_beta_hat = psi.y + b->psi_lq_beta_hat;
+	bemf_obsv_ipm_start(b, angle, w, d->i.x, d->i.y);
+	b->start_state = start_state;
 }
 
 static void go_listen(PSM_DRIVE *d)

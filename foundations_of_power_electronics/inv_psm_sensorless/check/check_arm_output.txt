@@ -1,8 +1,8 @@
 $ python3 check/check_arm.py
 compiled for the Cortex-M33 with -O2
   control: no warnings, nothing in double precision                                      OK
-  code of the control 12.9 kB, of bemf_obsv_ipm.c 4.1 kB; PSM_DRIVE 3120 bytes, of which BEMF_OBSV_IPM 1568
-  functions that the control takes from outside: atan2f, bemf_obsv_ipm_init, bemf_obsv_ipm_process, bemf_obsv_ipm_reset, bemf_obsv_ipm_ts, cosf, expf, memcpy, memset, sinf, sqrtf
+  code of the control 12.8 kB, of bemf_obsv_ipm.c 5.1 kB; PSM_DRIVE 3136 bytes, of which BEMF_OBSV_IPM 1584
+  functions that the control takes from outside: atan2f, bemf_obsv_ipm_init, bemf_obsv_ipm_process, bemf_obsv_ipm_reset, bemf_obsv_ipm_start, bemf_obsv_ipm_ts, cosf, expf, memcpy, memset, sinf, sqrtf
 version 1, start from rest: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.854
   the same states at all the samples                                                     OK
   largest difference of a duty cycle                                                   1.2e-04  OK
@@ -36,9 +36,9 @@ version 1, bemf_obsv_ipm, start from rest: OFF 0.000, LISTEN 0.050, INJECT 0.315
   the same states at all the samples                                                     OK
   largest difference of a duty cycle                                                   1.2e-03  OK
   OFF         401 samples:   104 instructions on average,   314 at most
-  LISTEN     2120 samples:   495 instructions on average,  2141 at most
-  INJECT     4315 samples:  1722 instructions on average,  2350 at most
-  CLOSED    25163 samples:  1862 instructions on average,  2128 at most
+  LISTEN     2120 samples:   496 instructions on average,  2295 at most
+  INJECT     4315 samples:  1734 instructions on average,  2389 at most
+  CLOSED    25163 samples:  1858 instructions on average,  2124 at most
   igbt: at 2 cycles for each instruction and 250 MHz: time of a sample, share of the 125 us 21 us, 17 %  OK
   sic: at 2 cycles for each instruction and 250 MHz: time of a sample, share of the 50 us 21 us, 42 %  OK
 ALL CHECKS PASSED
