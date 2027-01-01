@@ -67,10 +67,10 @@ The same with the other choices:
 
 | Choice | Case | Version | Closed loop at [s] | Speed at the end [r/min] | Largest error of the angle [deg] | Peak current [A] | DC link [V] |
 |---|---|---|---|---|---|---|---|
-| SiC | `rest` | 1 | 0.90 / 0.88 | 15.03 | 4.5 / 4.1 | 569 | 1068 to 1071 |
-|  |  | 2 | 0.87 / 0.86 | 15.02 | 3.8 / 3.4 | 535 / 538 | 1067 to 1071 |
-|  | `stop` | 1 | 0.55 | -0.08 / -0.07 | 7.5 / 4.9 | 572 / 575 | 1067 to 1073 |
-|  |  | 2 | 0.55 | -0.02 | 7.7 / 4.3 | 573 / 574 | 1066 to 1074 |
+| SiC | `rest` | 1 | 0.85 / 0.84 | 15.03 | 2.2 / 2.5 | 569 | 1068 to 1071 |
+|  |  | 2 | 0.84 / 0.83 | 15.02 | 1.7 / 2.0 | 534 / 539 | 1067 to 1070 |
+|  | `stop` | 1 | 0.55 | -0.09 / -0.08 | 7.5 / 2.4 | 575 / 576 | 1068 to 1072 |
+|  |  | 2 | 0.55 | -0.02 | 7.7 / 2.7 | 576 | 1068 to 1072 |
 | imposed current, `psm_obsv` | `rest` | 1 | 9.43 | 15.05 | 0.8 | 569 | 1067 to 1071 |
 |  | `wind` | 1 | 8.98 | 15.09 | 0.8 | 570 | 1067 to 1071 |
 |  | `stop` | 1 | 0.55 | 1.49 | 6.7 | 569 | 1069 to 1071 |
@@ -86,7 +86,7 @@ long in Simulink:
 |---|---|
 | 616 starts from -9 to +21 r/min, 4 or 8 positions of the rotor, all the choices | closed loop at the first attempt |
 | 516 runs with machine, load, wind, source, modules and sensors drawn at random: starts from rest, against the wind, coasting, source missing, short stops | closed loop at the first attempt |
-| injection, zero speed against the rated torque | held in all the cases, error of the angle 6° at most |
+| injection, zero speed against the rated torque | held in all the cases, error of the angle 5° at most |
 | wrong data of the machine, machine 100 K warmer | see the next table and Limits |
 
 ## The two observers
@@ -100,7 +100,7 @@ where nothing else is written; from the parts `speed`, `data`, `warm`, `offset` 
 | Error of the angle at the rated torque: right data | 0.8° | 0.3° |
 | R_s ±30 %, L_d ±20 %, ψ_m ±10 % | 1.7° | 0.7° |
 | L_q ±20 %, version 1 / 2 | 5.6° / 7.5° | 5.0° / 7.0° |
-| Largest error when R_s and ψ_m change at once, as with +100 K | 6.0 to 10.6° | 3.8 to 5.6° |
+| Largest error when R_s and ψ_m change at once, as with +100 K | 6.0 to 10.6° | 3.8 to 5.5° |
 | DC source missing (`dip`) | 1.2 to 2.2° | 8.7 to 9.8° |
 | No load, 4.5 to 15 r/min: ripple of the current, of the speed | 3 to 10 A, 0.01 to 0.04 r/min | 9 to 32 A, 0.03 to 0.12 r/min |
 | Instructions for a sample, Cortex-M33 | 1815 on average, 2078 at most | 1858 on average, 2124 at most |
@@ -154,8 +154,8 @@ constant inductances: the iron does not saturate.
 | voltage lost in each phase because of the dead time, at 1070 V | 12.8 V | 16 V | given back by the control |
 | resistance of the switches | 1.85 mΩ | 2.39 mΩ | datasheet, chip at 150 °C and terminals (the data set of the library has the largest value at 25 °C, 1.04 mΩ) |
 | diodes | 0.35 V + 1.85 mΩ | 2.29 V + 2.24 mΩ | datasheet, the same |
-| injected voltage, version 1 / 2 | 351 / 176 V, 500 Hz | 351 / 176 V, 1 kHz | chosen: the angle has the same noise as with the IGBT |
-| its current, peak, version 1 / 2 | 33 / 16 A | 16 / 8 A | |
+| injected voltage, version 1 / 2 | 351 / 176 V, 500 Hz | the same | chosen: at 1 kHz its current is half as large and the largest error of the angle in a start from rest about twice as large (part `inject` of the check) |
+| its current, peak, version 1 / 2 | 33 / 16 A | the same | |
 
 The SiC module is much larger than this machine needs: 1000 A rms against 309 A. Output inductor, DC link and limits of the current are
 the same as with the IGBT. The switches of the model are ideal: delays and losses of the modules are not simulated.
@@ -190,7 +190,7 @@ speed swing. All the settings are in per unit (`psm_settings_default()`).
 
 | Limit | Why |
 |---|---|
-| The injection needs a difference between L_d and L_q also with current. With both observers version 1 starts and holds the rated torque at 0.75 r/min up to a real L_d/L_q of 0.96, with an error of the angle of 4 to 5° at 0.74, 10 to 13° at 0.92, 15 to 21° at 0.96; at 0.99 it does not work any more | the signal is proportional to 1/L_d - 1/L_q (part `saliency` of the check). For a machine without saliency there is the imposed current |
+| The injection needs a difference between L_d and L_q also with current. With both observers version 1 starts and holds the rated torque at 0.75 r/min up to a real L_d/L_q of 0.96, with an error of the angle of 3 to 4° at 0.74, 7 to 11° at 0.92, 12 to 18° at 0.96; at 0.99 only 1 start of 32 works | the signal is proportional to 1/L_d - 1/L_q (part `saliency` of the check). For a machine without saliency there is the imposed current |
 | With the imposed current the speed does not go below 1.5 r/min, and the start works only against a load torque well below the rated one (tried up to 20 kNm) | at low speed there is no back-EMF |
 | If the source disappears at 15 r/min while the generator gives more than 0.8 (version 1) or 0.6 (version 2) of the rated torque, the DC link goes above 1300 V: fault | there is no brake chopper. The current takes 5 to 10 ms to fall, because the inverter has little voltage above the back-EMF, and meanwhile the shaft charges the capacitors (part `lost` of the check) |
 | Above 1.2 times the rated speed `LISTEN` does not keep the current at zero: 500 to 700 A at 1.4 times. The loop closes all the same up to there (part `starts`); at 1.5 times version 2 does not start | the back-EMF is higher than the voltage that the inverter can give |
@@ -209,7 +209,7 @@ Nothing has run on a real machine.
 | `param.time.dead_time` | 3 µs; 1.5 µs | |
 | `param.motor.data` | 7 numbers | what the control knows about the machine |
 | `param.inv.data` | 14 numbers | the inverter and the thresholds of the DC link |
-| `param.ctrl.settings` | 38 numbers | settings of the control in per unit; the choices change only `injection`, `observer`, `u_inject` and `f_inject` |
+| `param.ctrl.settings` | 38 numbers | settings of the control in per unit; the choices change only `injection`, `observer` and `u_inject`, the case `resistance` also `k_psi` and `w_chi` |
 
 ## Files
 

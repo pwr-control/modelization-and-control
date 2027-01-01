@@ -703,3 +703,87 @@ random: 12 runs of each kind for each drive. True values over those that the con
   2_sic_bemf stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      571      4.4    0.001     1110
   restart, 2_sic_bemf: all arrive                                                        OK
 ALL CHECKS PASSED
+$ python3 check/check_drive.py simulink
+simulink: results/*.csv, from the blocks of Simscape and of the library, against the same runs of this check: same PWM, dead
+  time and control, other noise. Speeds are compared up to the closing of the loop and, each with its own time, from there on
+  drive      case       | loop closed [s] | speed diff. max | speed at the end | angle error end | peak current    | DC link Sim. [V] 
+                        |    Sim.    here |  before   after |    Sim.     here |    Sim.    here |    Sim.    here |
+  1          rest       |    0.86    0.86 |   0.000   0.014 |   15.03    15.03 |    -0.1    -0.0 |     569     569 |   1068 to 1070
+  1, rest: closed loop at the end, same speed, angle error, current, DC link             OK
+  1          wind       |    0.72    0.71 |   0.000   0.025 |   15.04    15.04 |    -0.2    -0.2 |     569     569 |   1068 to 1070
+  1, wind: closed loop at the end, same speed, angle error, current, DC link             OK
+  1          coast      |    0.32    0.32 |   0.001   0.026 |   15.01    15.01 |    -0.6    -0.6 |     520     520 |   1070 to 1072
+  1, coast: closed loop at the end, same speed, angle error, current, DC link            OK
+  1          dip        |    0.32    0.32 |   0.000   0.015 |   13.95    13.95 |     0.3     0.3 |     545     547 |    900 to 1111
+  1, dip: closed loop at the end, same speed, angle error, current, DC link              OK
+  1          slow_down  |    0.32    0.32 |   0.001   0.008 |    7.35     7.35 |    -0.1    -0.1 |     494     494 |   1070 to 1071
+  1, slow_down: closed loop at the end, same speed, angle error, current, DC link        OK
+  1          stop       |    0.56    0.55 |   0.000   0.018 |   -0.08    -0.08 |    -0.4    -1.3 |     569     574 |   1070 to 1071
+  1, stop: closed loop at the end, same speed, angle error, current, DC link             OK
+  1          resistance |    0.32    0.32 |   0.000   0.014 |   15.01    15.01 |    -1.8    -1.8 |     442     442 |   1070 to 1072
+  1, resistance: closed loop at the end, same speed, angle error, current, DC link       OK
+  2          rest       |    0.86    0.85 |   0.000   0.042 |   15.02    15.02 |    -0.1     0.0 |     533     534 |   1068 to 1070
+  2, rest: closed loop at the end, same speed, angle error, current, DC link             OK
+  2          wind       |    0.72    0.71 |   0.000   0.032 |   15.02    15.02 |    -0.0     0.2 |     550     551 |   1068 to 1070
+  2, wind: closed loop at the end, same speed, angle error, current, DC link             OK
+  2          coast      |    0.32    0.32 |   0.001   0.026 |   15.01    15.01 |    -0.6    -0.4 |     489     490 |   1070 to 1072
+  2, coast: closed loop at the end, same speed, angle error, current, DC link            OK
+  2          dip        |    0.32    0.32 |   0.000   0.014 |   14.04    14.04 |     0.3     0.2 |     527     527 |    900 to 1114
+  2, dip: closed loop at the end, same speed, angle error, current, DC link              OK
+  2          slow_down  |    0.32    0.32 |   0.000   0.008 |    7.40     7.40 |    -0.0    -0.2 |     459     460 |   1070 to 1072
+  2, slow_down: closed loop at the end, same speed, angle error, current, DC link        OK
+  2          stop       |    0.56    0.55 |   0.000   0.018 |   -0.02    -0.02 |     0.2    -0.5 |     569     574 |   1070 to 1071
+  2, stop: closed loop at the end, same speed, angle error, current, DC link             OK
+  2          resistance |    0.32    0.32 |   0.000   0.014 |   15.01    15.01 |    -1.5    -1.6 |     424     425 |   1070 to 1072
+  2, resistance: closed loop at the end, same speed, angle error, current, DC link       OK
+  1_imposed  rest       |    9.44    9.44 |   0.008   0.013 |   15.05    15.05 |     0.0     0.0 |     569     569 |   1068 to 1070
+  1_imposed, rest: closed loop at the end, same speed, angle error, current, DC link     OK
+  1_imposed  wind       |    8.98    8.96 |   0.025   0.025 |   15.09    15.09 |    -0.1    -0.2 |     569     569 |   1068 to 1070
+  1_imposed, wind: closed loop at the end, same speed, angle error, current, DC link     OK
+  1_imposed  stop       |    0.56    0.55 |   0.000   0.018 |    1.49     1.49 |     0.0    -0.2 |     569     569 |   1069 to 1071
+  1_imposed, stop: closed loop at the end, same speed, angle error, current, DC link     OK
+  1_sic      rest       |    0.86    0.84 |   0.002   0.043 |   15.03    15.03 |    -0.0    -0.0 |     568     569 |   1068 to 1071
+  1_sic, rest: closed loop at the end, same speed, angle error, current, DC link         OK
+  1_sic      stop       |    0.56    0.55 |   0.000   0.019 |   -0.09    -0.09 |     1.2     0.3 |     569     574 |   1069 to 1071
+  1_sic, stop: closed loop at the end, same speed, angle error, current, DC link         OK
+  2_sic      rest       |    0.86    0.83 |   0.001   0.051 |   15.02    15.02 |    -0.1    -0.0 |     533     535 |   1068 to 1070
+  2_sic, rest: closed loop at the end, same speed, angle error, current, DC link         OK
+  2_sic      stop       |    0.56    0.55 |   0.000   0.019 |   -0.02    -0.02 |     0.7    -0.1 |     569     575 |   1069 to 1071
+  2_sic, stop: closed loop at the end, same speed, angle error, current, DC link         OK
+  1_bemf     rest       |    0.86    0.86 |   0.001   0.018 |   15.03    15.03 |    -0.1    -0.2 |     568     569 |   1068 to 1070
+  1_bemf, rest: closed loop at the end, same speed, angle error, current, DC link        OK
+  1_bemf     wind       |    0.72    0.71 |   0.000   0.021 |   15.04    15.03 |    -0.1     0.1 |     569     569 |   1068 to 1070
+  1_bemf, wind: closed loop at the end, same speed, angle error, current, DC link        OK
+  1_bemf     coast      |    0.32    0.32 |   0.001   0.026 |   15.01    15.01 |     0.1     0.1 |     520     520 |   1070 to 1072
+  1_bemf, coast: closed loop at the end, same speed, angle error, current, DC link       OK
+  1_bemf     dip        |    0.32    0.32 |   0.000   0.015 |   13.97    13.97 |     0.1     0.1 |     548     550 |    899 to 1187
+  1_bemf, dip: closed loop at the end, same speed, angle error, current, DC link         OK
+  1_bemf     slow_down  |    0.32    0.32 |   0.001   0.008 |    7.35     7.35 |    -0.0    -0.1 |     496     497 |   1070 to 1071
+  1_bemf, slow_down: closed loop at the end, same speed, angle error, current, DC link   OK
+  1_bemf     stop       |    0.56    0.55 |   0.000   0.018 |   -0.07    -0.07 |    -0.4    -1.4 |     574     579 |   1070 to 1071
+  1_bemf, stop: closed loop at the end, same speed, angle error, current, DC link        OK
+  1_bemf     resistance |    0.32    0.32 |   0.000   0.014 |   15.01    15.01 |    -0.0     0.0 |     439     440 |   1070 to 1072
+  1_bemf, resistance: closed loop at the end, same speed, angle error, current, DC link   OK
+  2_bemf     rest       |    0.86    0.85 |   0.001   0.043 |   15.02    15.02 |    -0.1    -0.0 |     533     535 |   1067 to 1070
+  2_bemf, rest: closed loop at the end, same speed, angle error, current, DC link        OK
+  2_bemf     wind       |    0.72    0.71 |   0.000   0.029 |   15.02    15.02 |    -0.1    -0.1 |     551     553 |   1067 to 1070
+  2_bemf, wind: closed loop at the end, same speed, angle error, current, DC link        OK
+  2_bemf     coast      |    0.32    0.32 |   0.001   0.026 |   15.01    15.01 |    -0.2    -0.2 |     490     491 |   1070 to 1072
+  2_bemf, coast: closed loop at the end, same speed, angle error, current, DC link       OK
+  2_bemf     dip        |    0.32    0.32 |   0.000   0.014 |   14.07    14.07 |    -0.0    -0.1 |     531     533 |    900 to 1071
+  2_bemf, dip: closed loop at the end, same speed, angle error, current, DC link         OK
+  2_bemf     slow_down  |    0.32    0.32 |   0.000   0.008 |    7.40     7.40 |    -0.2    -0.2 |     460     460 |   1070 to 1072
+  2_bemf, slow_down: closed loop at the end, same speed, angle error, current, DC link   OK
+  2_bemf     stop       |    0.56    0.55 |   0.000   0.018 |   -0.02    -0.01 |     0.3    -1.1 |     569     576 |   1070 to 1071
+  2_bemf, stop: closed loop at the end, same speed, angle error, current, DC link        OK
+  2_bemf     resistance |    0.32    0.32 |   0.000   0.014 |   15.01    15.01 |     0.5     0.4 |     425     424 |   1070 to 1072
+  2_bemf, resistance: closed loop at the end, same speed, angle error, current, DC link   OK
+  1_sic_bemf rest       |    0.86    0.85 |   0.001   0.036 |   15.03    15.03 |    -0.2    -0.2 |     568     569 |   1068 to 1070
+  1_sic_bemf, rest: closed loop at the end, same speed, angle error, current, DC link    OK
+  1_sic_bemf stop       |    0.56    0.55 |   0.000   0.019 |   -0.08    -0.08 |     1.1     0.3 |     569     575 |   1069 to 1071
+  1_sic_bemf, stop: closed loop at the end, same speed, angle error, current, DC link    OK
+  2_sic_bemf rest       |    0.84    0.83 |   0.001   0.022 |   15.02    15.02 |    -0.0    -0.0 |     535     539 |   1068 to 1070
+  2_sic_bemf, rest: closed loop at the end, same speed, angle error, current, DC link    OK
+  2_sic_bemf stop       |    0.56    0.55 |   0.000   0.019 |   -0.02    -0.02 |     0.8     0.0 |     569     576 |   1069 to 1071
+  2_sic_bemf, stop: closed loop at the end, same speed, angle error, current, DC link    OK
+ALL CHECKS PASSED
