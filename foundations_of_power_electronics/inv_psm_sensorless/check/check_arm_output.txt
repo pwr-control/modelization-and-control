@@ -25,13 +25,13 @@ version 1, imposed current, turned backwards: OFF 0.000, LISTEN 0.050, BRAKE 0.7
   LISTEN     5300 samples:   497 instructions on average,  1891 at most
   BRAKE      5618 samples:  1218 instructions on average,  1968 at most
   IMPOSED   28680 samples:  1312 instructions on average,  1553 at most
-version 2, SiC, start from rest: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.883
+version 2, SiC, start from rest: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.834
   the same states at all the samples                                                     OK
-  largest difference of a duty cycle                                                   2.1e-06  OK
+  largest difference of a duty cycle                                                   1.6e-06  OK
   OFF        1000 samples:   104 instructions on average,   314 at most
   LISTEN     5300 samples:   495 instructions on average,  1371 at most
-  INJECT    11368 samples:  1756 instructions on average,  2234 at most
-  CLOSED    42331 samples:  1821 instructions on average,  2078 at most
+  INJECT    10380 samples:  1749 instructions on average,  2278 at most
+  CLOSED    43319 samples:  1822 instructions on average,  2071 at most
 version 1, bemf_obsv_ipm, start from rest: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.854
   the same states at all the samples                                                     OK
   largest difference of a duty cycle                                                   1.2e-03  OK
