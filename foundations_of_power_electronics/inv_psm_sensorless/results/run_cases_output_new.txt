@@ -1,0 +1,32 @@
+>> run_cases([1 2], {'rest', 'wind', 'stop'})
+rest, version 1, 288 kW, 15 r/min, igbt, injection (1457 s of computing for 22 s)
+  states: OFF 0.000, LISTEN 0.050, INJECT 1.640, CLOSED 2.122
+  at the end: speed 15.00 r/min, estimated 15.00, angle error -0.1 deg; peak current 569.3 A; DC link 1067 to 1071 V; fault 0
+wind, version 1, 288 kW, 15 r/min, igbt, injection (287 s of computing for 20 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.713
+  at the end: speed 15.01 r/min, estimated 15.01, angle error -0.2 deg; peak current 569.5 A; DC link 1067 to 1071 V; fault 0
+stop, version 1, 288 kW, 15 r/min, igbt, injection (123 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.554
+  at the end: speed -0.07 r/min, estimated -0.08, angle error -0.5 deg; peak current 577.4 A; DC link 1068 to 1072 V; fault 0
+rest, version 2, 288 kW, 15 r/min, igbt, injection (333 s of computing for 22 s)
+  states: OFF 0.000, LISTEN 0.050, INJECT 1.640, CLOSED 2.126
+  at the end: speed 15.00 r/min, estimated 15.00, angle error 0.0 deg; peak current 534.0 A; DC link 1067 to 1071 V; fault 0
+wind, version 2, 288 kW, 15 r/min, igbt, injection (314 s of computing for 20 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.713
+  at the end: speed 15.01 r/min, estimated 15.01, angle error -0.0 deg; peak current 551.5 A; DC link 1067 to 1070 V; fault 0
+stop, version 2, 288 kW, 15 r/min, igbt, injection (123 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.554
+  at the end: speed -0.02 r/min, estimated -0.02, angle error -0.6 deg; peak current 577.2 A; DC link 1068 to 1072 V; fault 0
+>> run_cases([1 2], {'rest', 'stop'}, 'sic')
+rest, version 1, 288 kW, 15 r/min, sic, injection (1764 s of computing for 22 s)
+  states: OFF 0.000, LISTEN 0.050, INJECT 1.640, CLOSED 2.109
+  at the end: speed 15.00 r/min, estimated 15.00, angle error -0.0 deg; peak current 569.1 A; DC link 1066 to 1074 V; fault 0
+stop, version 1, 288 kW, 15 r/min, sic, injection (242 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.553
+  at the end: speed -0.08 r/min, estimated -0.10, angle error -0.6 deg; peak current 572.7 A; DC link 1067 to 1073 V; fault 0
+rest, version 2, 288 kW, 15 r/min, sic, injection (656 s of computing for 22 s)
+  states: OFF 0.000, LISTEN 0.050, INJECT 1.640, CLOSED 2.108
+  at the end: speed 15.00 r/min, estimated 15.00, angle error -0.1 deg; peak current 534.9 A; DC link 1067 to 1071 V; fault 0
+stop, version 2, 288 kW, 15 r/min, sic, injection (240 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.553
+  at the end: speed -0.01 r/min, estimated -0.04, angle error -0.7 deg; peak current 572.6 A; DC link 1066 to 1074 V; fault 0
