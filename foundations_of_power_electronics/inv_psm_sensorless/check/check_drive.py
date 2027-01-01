@@ -498,7 +498,8 @@ def part_idle(pool, drives):
 # -------------------------------------------------------------------------------------------------------------- offset
 OFFSET = {'as in the model': {}, 'no offset': dict(bridge=dict(off=(0.0, 0.0, 0.0))),
           'no dead time': dict(bridge=dict(dead=0.0), inverter=dict(t_dead=0.0)),
-          'fb_p 0.3': dict(set_=dict(fb_p=0.3)), 'fb_p 0.4': dict(set_=dict(fb_p=0.4)), 'fb_p 0.6': dict(set_=dict(fb_p=0.6))}
+          'fb_p 0.4': dict(set_=dict(fb_p=0.4)), 'fb_p 0.6': dict(set_=dict(fb_p=0.6)),
+          'fb_p 0.4, PLL/4': dict(set_=dict(fb_p=0.4, w_pll=machines.machine(1)['n_nom']*machines.RPM*machines.machine(1)['pp']/4))}
 
 
 def offset_run(a):
@@ -511,7 +512,8 @@ def offset_run(a):
 
 def part_offset(pool, drives):
     print('offset: the source is missing for 1 s (case dip) and there is hardly any current. Largest error of the angle in degrees: as in')
-    print('  the model, without offset of the current sensors, without dead time, and with more feedback fb_p of the flux of bemf_obsv_ipm')
+    print('  the model, without offset of the current sensors, without dead time, with more feedback fb_p of the flux of bemf_obsv_ipm and with')
+    print('  the poles of its PLL four times lower')
     names = [[k for k in OFFSET if 'bemf' in d or 'fb_p' not in k] for d in drives]
     jobs = [(d, k) for d, ks in zip(drives, names) for k in ks]
     out = dict(zip(jobs, pool.map(offset_run, jobs, chunksize=1)))
