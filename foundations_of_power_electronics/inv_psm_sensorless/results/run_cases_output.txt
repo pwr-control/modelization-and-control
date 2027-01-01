@@ -114,3 +114,50 @@ resistance, version 2, 288 kW, 15 r/min, igbt, injection, bemf_obsv_ipm (275 s o
   states: OFF 0.000, LISTEN 0.050, CLOSED 0.315
   largest angle error from 0.1 s after the closing of the loop: 1.1 deg; peak current 426.1 A; DC link 1070 to 1072 V; fault 0
   mean of the last 0.5 s: speed 15.012 r/min, error of the estimated speed 0.001, of the state of psm_obsv alone 0.001, angle error 0.23 deg, current 405.0 A
+>> run_cases([1 2], {'rest', 'stop'}, 'sic')
+rest, version 1, 288 kW, 15 r/min, sic, injection, psm_obsv (812 s of computing for 16 s)
+  states: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.904
+  largest angle error from 0.1 s after the closing of the loop: 4.5 deg; peak current 568.9 A; DC link 1068 to 1071 V; fault 0
+  mean of the last 0.5 s: speed 15.032 r/min, error of the estimated speed 0.001, of the state of psm_obsv alone 0.001, angle error -0.02 deg, current 434.1 A
+stop, version 1, 288 kW, 15 r/min, sic, injection, psm_obsv (347 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.553
+  largest angle error from 0.1 s after the closing of the loop: 7.5 deg; peak current 572.4 A; DC link 1067 to 1073 V; fault 0
+  mean of the last 0.5 s: speed -0.090 r/min, error of the estimated speed -0.004, of the state of psm_obsv alone -0.006, angle error -0.28 deg, current 432.0 A
+rest, version 2, 288 kW, 15 r/min, sic, injection, psm_obsv (512 s of computing for 16 s)
+  states: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.873
+  largest angle error from 0.1 s after the closing of the loop: 3.8 deg; peak current 534.7 A; DC link 1067 to 1071 V; fault 0
+  mean of the last 0.5 s: speed 15.019 r/min, error of the estimated speed 0.001, of the state of psm_obsv alone 0.001, angle error -0.04 deg, current 406.9 A
+stop, version 2, 288 kW, 15 r/min, sic, injection, psm_obsv (248 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.553
+  largest angle error from 0.1 s after the closing of the loop: 7.7 deg; peak current 573.1 A; DC link 1066 to 1074 V; fault 0
+  mean of the last 0.5 s: speed -0.019 r/min, error of the estimated speed -0.002, of the state of psm_obsv alone -0.002, angle error -0.07 deg, current 408.0 A
+>> run_cases([1 2], {'rest', 'stop'}, 'sic', 'injection', 'bemf_obsv_ipm')
+rest, version 1, 288 kW, 15 r/min, sic, injection, bemf_obsv_ipm (799 s of computing for 16 s)
+  states: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.878
+  largest angle error from 0.1 s after the closing of the loop: 4.1 deg; peak current 569.1 A; DC link 1068 to 1070 V; fault 0
+  mean of the last 0.5 s: speed 15.031 r/min, error of the estimated speed 0.002, of the state of psm_obsv alone 0.002, angle error -0.02 deg, current 434.0 A
+stop, version 1, 288 kW, 15 r/min, sic, injection, bemf_obsv_ipm (346 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.553
+  largest angle error from 0.1 s after the closing of the loop: 4.9 deg; peak current 574.7 A; DC link 1067 to 1073 V; fault 0
+  mean of the last 0.5 s: speed -0.083 r/min, error of the estimated speed -0.005, of the state of psm_obsv alone -0.005, angle error -0.40 deg, current 432.3 A
+rest, version 2, 288 kW, 15 r/min, sic, injection, bemf_obsv_ipm (510 s of computing for 16 s)
+  states: OFF 0.000, LISTEN 0.050, INJECT 0.315, CLOSED 0.857
+  largest angle error from 0.1 s after the closing of the loop: 3.4 deg; peak current 538.4 A; DC link 1067 to 1071 V; fault 0
+  mean of the last 0.5 s: speed 15.018 r/min, error of the estimated speed 0.001, of the state of psm_obsv alone 0.001, angle error -0.10 deg, current 406.8 A
+stop, version 2, 288 kW, 15 r/min, sic, injection, bemf_obsv_ipm (249 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.553
+  largest angle error from 0.1 s after the closing of the loop: 4.3 deg; peak current 573.7 A; DC link 1066 to 1074 V; fault 0
+  mean of the last 0.5 s: speed -0.019 r/min, error of the estimated speed -0.002, of the state of psm_obsv alone -0.002, angle error -0.05 deg, current 407.9 A
+>> run_cases(1, {'rest', 'wind', 'stop'}, 'igbt', 'imposed')
+rest, version 1, 288 kW, 15 r/min, igbt, imposed, psm_obsv (595 s of computing for 22 s)
+  states: OFF 0.000, LISTEN 0.050, ALIGN 1.640, IMPOSED 4.570, CLOSED 9.434
+  largest angle error from 0.1 s after the closing of the loop: 0.8 deg; peak current 569.2 A; DC link 1067 to 1071 V; fault 0
+  mean of the last 0.5 s: speed 15.057 r/min, error of the estimated speed 0.002, of the state of psm_obsv alone 0.002, angle error 0.01 deg, current 434.1 A
+wind, version 1, 288 kW, 15 r/min, igbt, imposed, psm_obsv (431 s of computing for 20 s)
+  states: OFF 0.000, LISTEN 0.050, BRAKE 0.713, IMPOSED 1.413, CLOSED 8.980
+  largest angle error from 0.1 s after the closing of the loop: 0.8 deg; peak current 569.5 A; DC link 1067 to 1071 V; fault 0
+  mean of the last 0.5 s: speed 15.092 r/min, error of the estimated speed -0.000, of the state of psm_obsv alone -0.013, angle error -0.14 deg, current 461.0 A
+stop, version 1, 288 kW, 15 r/min, igbt, imposed, psm_obsv (175 s of computing for 8 s)
+  states: OFF 0.000, LISTEN 0.050, CLOSED 0.554
+  largest angle error from 0.1 s after the closing of the loop: 6.7 deg; peak current 569.4 A; DC link 1069 to 1071 V; fault 0
+  mean of the last 0.5 s: speed 1.485 r/min, error of the estimated speed -0.000, of the state of psm_obsv alone -0.001, angle error 0.00 deg, current 426.7 A
