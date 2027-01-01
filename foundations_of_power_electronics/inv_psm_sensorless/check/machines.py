@@ -6,8 +6,10 @@ resistance are chosen for a machine of this kind and 690 V: the same as in the n
 repositories-documentation).
     version 1   little saliency
     version 2   the same machine with Lq/Ld = 2.5
-Inverter of inv_psm, 250 kW: 370 A rms, 4 kHz, DC link 1070 V, with its output inductor, which the control sees as a part of the
-machine. Turbine: inertia and friction are assumptions.
+Inverter of inv_psm, 250 kW: 370 A rms, DC link 1070 V, with its output inductor, which the control sees as a part of the machine.
+    igbt    its modules, 4 kHz
+    sic     modules SKM1700MB20R4S2I4 of the library (SiC MOSFET, 2000 V), 10 kHz
+Turbine: inertia and friction are assumptions.
 """
 import numpy as np
 
@@ -24,9 +26,19 @@ def machine(version, inductor=True):
 
 LOAD = dict(p_nom=1100e3/6*15*RPM, n_nom=15.0, j=500e3, t_brk=2e3, t_c=1e3, w_brk=0.01)
 SOURCE = dict(u=1070.0, r=5e-3, l=5e-6, vf=0.0, c=7.2e-3, u0=1070.0, back=1)
-INVERTER = dict(i_max=800.0, i_trip=1200.0, r_on=1.85e-3, i_zero=10.0, m_max=0.98, udc_low=700.0, udc_back=850.0, udc_max=1300.0,
-                udc_hold=900.0, udc_top=1200.0, udc_span=120.0, p_back=1e6)
-BRIDGE = dict(ron=1.85e-3, vf=0.35, rd=1.85e-3, noise=1.3, off=(1.0, -0.5, -0.5), gain=1.005, lsb=1049.835/2048)
+INVERTER = dict(i_max=800.0, i_trip=1200.0, i_zero=10.0, m_max=0.98, udc_low=700.0, udc_back=850.0, udc_max=1300.0, udc_hold=900.0,
+                udc_top=1200.0, udc_span=120.0, p_back=1e6)
+# carrier [Hz], step of the circuit [s], dead time [s], resistance of the switches, diodes [V], [ohm]; frequency of the injection [Hz]
+MODULES = {'igbt': dict(f=4e3, tc=1e-6, dead=3e-6, ron=1.85e-3, vf=0.35, rd=1.85e-3, f_inject=500.0),
+           'sic': dict(f=10e3, tc=0.5e-6, dead=1.5e-6, ron=2.39e-3, vf=2.29, rd=2.24e-3, f_inject=1000.0)}
+SENSORS = dict(noise=1.3, off=(1.0, -0.5, -0.5), gain=1.005, lsb=1049.835/2048)
+U_INJECT = {1: 0.8, 2: 0.4}                                     # pu: amplitude of the injected voltage for the two versions
+
+
+def inverter(modules):
+    """What the control knows about the inverter."""
+    b = MODULES[modules]
+    return {**INVERTER, 'ts': 0.5/b['f'], 't_dead': b['dead'], 'r_on': b['ron']}
 
 
 def base(m):

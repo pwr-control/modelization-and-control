@@ -5,14 +5,14 @@
  * psm_drive_process() is the task of the control: the TRGO of the PWM timer starts it at both ends of the carrier, where the
  * currents are sampled; the duty cycles it returns are applied from the next TRGO.
  *
- * Start with an imposed current (settings.injection = 0), for a machine with little saliency:
+ * With the injection (settings.injection = 1), which works down to zero speed:
+ *   OFF -> LISTEN -> turns, whichever way      -> CLOSED
+ *                 -> at rest                   -> INJECT           -> CLOSED
+ * With an imposed current (settings.injection = 0), which needs no saliency:
  *   OFF -> LISTEN -> turns forwards            -> CLOSED
  *                 -> turns slowly              -> IMPOSED          -> CLOSED
  *                 -> at rest                   -> ALIGN -> IMPOSED -> CLOSED
  *                 -> turns backwards           -> BRAKE -> IMPOSED -> CLOSED
- * Start with the injection (settings.injection = 1), for a machine with strong saliency:
- *   OFF -> LISTEN -> turns, whichever way      -> CLOSED
- *                 -> at rest                   -> INJECT           -> CLOSED
  * Rotor lost or DC link too low                -> PAUSE -> LISTEN ...
  */
 #ifndef _PSM_DRIVE_
@@ -69,22 +69,22 @@ typedef struct psm_settings_s {
 	float	ramp;			/* of the speed reference [pu/s] */
 	float	i_max;			/* limit of the current, below that of the inverter */
 	float	i_weak;			/* largest current against the magnets when the voltage is not enough */
-	/* start with an imposed current */
-	int		injection;		/* 0: this start, 1: the start with the injection */
-	float	i_start;		/* imposed current */
+	int		injection;		/* 1: start and low speed with the injection, 0: with the imposed current */
+	/* imposed current */
+	float	i_start;		/* its amplitude */
 	float	t_align;		/* for the rotor to come to rest on the axis [s]: 0.6 to 3 times this value */
 	float	a_start;		/* acceleration of the imposed current [pu/s] */
 	float	k_theta;		/* damping: the imposed current is set back by k_theta times the excess of speed of the rotor [s] */
 	float	w_release;		/* from this speed on the observer follows the back-EMF, no longer the imposed current */
 	float	w_hold;			/* speed of the imposed current until the loop closes */
 	float	w_low;			/* lowest speed in closed loop */
-	/* start with the injection */
-	float	u_inject;		/* amplitude of the injected voltage */
+	/* injection */
+	float	u_inject;		/* amplitude of the voltage: more if the saliency is small */
+	float	f_inject;		/* its frequency [Hz] */
 	float	i_push;			/* current that turns the rotor a little, to tell north from south */
 	float	w_1, w_2;		/* angle from the injection below w_1, from the back-EMF above w_2 */
 	/* regulators */
-	float	f_current;		/* bandwidth of the current [Hz] */
-	float	f_inject;		/* the same with the injection [Hz] */
+	float	f_current;		/* bandwidth of the current [Hz]; with the injection a tenth of its frequency */
 	float	kp_w, ki_w;		/* speed */
 	float	f_speed;		/* filter of the speed [Hz] */
 	float	ki_weak;		/* field weakening [1/s] */
@@ -124,7 +124,6 @@ typedef struct psm_drive_s {
 	float			h;				/* time between two samples [pu] */
 	/* parts */
 	PSM_LISTEN_T	listen;
-	PSM_INJECT_T	inject;
 	PSM_OBSV		obsv;
 	/* sequence */
 	int				state;
@@ -162,11 +161,13 @@ typedef struct psm_drive_s {
 	int				pwm_on;
 	float			n_hat;			/* estimated speed [r/min] */
 	float			torque_hat;		/* [Nm] */
+	/* part with long arrays: at the end, so that the processor reaches the rest in one instruction */
+	PSM_INJECT_T	inject;
 } psm_drive_t;
 #define PSM_DRIVE psm_drive_t
 
 /* t_mech: time from rest to the rated speed with the rated torque, machine and load [s]; within a factor of two it is enough */
-void psm_settings_default(PSM_SETTINGS *s, float t_mech, float omega_b, int injection);
+void psm_settings_default(PSM_SETTINGS *s, float t_mech, float omega_b);
 void psm_drive_init(PSM_DRIVE *d, const PSM_DATA *data, const PSM_INVERTER *inv, const PSM_SETTINGS *set);
 void psm_drive_process(PSM_DRIVE *d, const PSM_DRIVE_INPUT *in);
 

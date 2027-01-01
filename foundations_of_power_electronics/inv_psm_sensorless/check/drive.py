@@ -11,8 +11,9 @@ import machines
 
 HERE = pathlib.Path(__file__).resolve().parent
 CODE = HERE.parent/'ccode'
-# speeds [r/min], dang: error of the angle [deg], torques [kNm], currents [A] and, as the control sees them, [pu], udc [V]
-COLS = 't n n_hat dang te tl i id iq id_hat iq_hat u state n_ref udc psi_hat u_lim te_hat iu theta id_ref'.split()
+# speeds [r/min], dang: error of the angle [deg], torques [kNm], currents [A] and, as the control sees them, [pu], udc [V];
+# n_hat: speed that the control uses, w_hat + x0 of psm_obsv.h through a filter, n_adapt: w_hat alone
+COLS = 't n n_hat dang te tl i id iq id_hat iq_hat u state n_ref udc psi_hat u_lim te_hat iu theta id_ref n_adapt'.split()
 STATES = 'OFF LISTEN BRAKE ALIGN IMPOSED INJECT CLOSED PAUSE FAULT'.split()
 OFF, LISTEN, BRAKE, ALIGN, IMPOSED, INJECT, CLOSED, PAUSE, FAULT = range(9)
 D = ct.c_double
@@ -61,11 +62,12 @@ def library():
     return _lib
 
 
-def settings(version=1, t_mech=None, **change):
-    """Settings of the control: version 1 starts with the imposed current, version 2 with the injection."""
+def settings(version=1, modules='igbt', start='injection', **change):
+    """Settings of the control. start: 'injection' or 'imposed' (current)."""
     s = Settings()
     w = machines.base(machines.machine(version))['w']
-    library().psm_settings_default(ct.byref(s), ct.c_float(t_mech or machines.t_mech(version)), ct.c_float(w), version - 1)
+    library().psm_settings_default(ct.byref(s), ct.c_float(machines.t_mech(version)), ct.c_float(w))
+    change = dict(injection=int(start == 'injection'), u_inject=machines.U_INJECT[version], f_inject=machines.MODULES[modules]['f_inject'], **change)
     for k, v in change.items():
         if k not in dict(Settings._fields_):
             raise KeyError(k)
@@ -73,15 +75,15 @@ def settings(version=1, t_mech=None, **change):
     return s
 
 
-def run(version=1, t_end=10.0, n0=0.0, theta0=1.0, n_ref=None, change=None, stop=None, warm=None, dip=None, n_wind=0.0, seed=1, n_out=8,
-        ts=125e-6, tc=1e-6, dead=3e-6, true=None, data=None, set_=None, load=None, bridge=None, inverter=None, source=None, trace=None):
+def run(version=1, modules='igbt', start='injection', t_end=10.0, n0=0.0, theta0=1.0, n_ref=None, change=None, stop=None, warm=None,
+        dip=None, n_wind=0.0, seed=1, n_out=8, true=None, data=None, set_=None, load=None, bridge=None, inverter=None, source=None,
+        trace=None):
     """One run of a machine of machines.py. Returns the signals (dict of arrays), the list of states [(t, state)] and a summary.
     n0: speed at the start [r/min], n_wind: speed at which the wind alone holds the turbine. true: factors on the values of the
     machine, data: factors on the values that the control believes. The other dicts replace values of machines.py and settings of the
     control. trace: an empty list, filled with the bytes that check_arm.py gives to the microcontroller."""
     m = machines.machine(version)
     lib = library()
-    f = 1/(2*ts)
     real = {k: m[k]*(true or {}).get(k, 1.0) for k in 'pp rs ld lq psi_m'.split()}
     q = {**machines.LOAD, **(load or {})}
     w_nom = q['n_nom']*machines.RPM
@@ -90,18 +92,19 @@ def run(version=1, t_end=10.0, n0=0.0, theta0=1.0, n_ref=None, change=None, stop
     turbine = Load(m['j'] + q['j'], t_nom, w_nom, q['t_brk'], q['t_c'], q['w_brk'],
                    t_nom*w*abs(w) + q['t_c']*np.tanh(n_wind*machines.RPM/(q['w_brk']/10)))
     v = {**machines.SOURCE, **(source or {})}
-    b = {**machines.BRIDGE, **(bridge or {})}
-    iv = {**machines.INVERTER, 'ts': ts, 't_dead': dead, **(inverter or {})}
+    b = {**machines.MODULES[modules], **machines.SENSORS, **(bridge or {})}
+    iv = {**machines.inverter(modules), **(inverter or {})}
+    f, tc, ts = b['f'], b['tc'], 0.5/b['f']
     believed = [m[k]*(data or {}).get(k, 1.0) for k in 'pp n_nom i_nom rs ld lq psi_m'.split()]
     rows = int(round(t_end/ts))//n_out + 2
     out = np.zeros((rows, len(COLS)))
     info = (D*100)()
     n_ref = m['n_nom'] if n_ref is None else n_ref
-    set_ = settings(version, **(set_ or {}))
+    set_ = settings(version, modules, start, **(set_ or {}))
     told = np.array(believed + [iv[k] for k in INVERTER])
     samples = ct.create_string_buffer(lib.trace_size()*(int(t_end/ts)//400 + 1)) if trace is not None else None
     n = lib.simulate(Machine(**real), turbine, Source(**v, dip_from=(dip or (1e9, 1e9))[0], dip_to=(dip or (1e9, 1e9))[1]),
-                     Bridge(f, tc, np.pi*f*tc, dead, 0.98, 0.02, b['ron'], b['vf'], b['rd'], b['noise'], *b['off'], b['gain'], b['lsb']),
+                     Bridge(f, tc, np.pi*f*tc, b['dead'], 0.98, 0.02, b['ron'], b['vf'], b['rd'], b['noise'], *b['off'], b['gain'], b['lsb']),
                      (D*7)(*told[:7]), (D*len(INVERTER))(*told[7:]), set_,
                      Run(n0*machines.RPM*m['pp'], theta0, t_end, n_ref, *(change or (1e9, 0.0)), *(stop or (1e9, 1e9)), *(warm or (1e9, 1.0, 1.0)),
                          seed, n_out),

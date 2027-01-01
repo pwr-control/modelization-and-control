@@ -40,7 +40,7 @@ typedef struct {
 	int seed, n_out;					/* a row every n_out samples of the control */
 } run_t;
 
-#define COLS 21
+#define COLS 22
 
 static double gauss(unsigned *s)
 {
@@ -188,6 +188,7 @@ int simulate(const motor_t *cold, const load_t *f, const supply_t *v, const brid
 				o[18] = i[0];
 				o[19] = remainder(theta, 2*M_PI);
 				o[20] = d.i_ref.x;
+				o[21] = d.obsv.omega_hat*d.base.n;
 				if (d.state == PSM_CLOSED && d.t > 0.1)
 					e_peak = fmax(e_peak, fabs(e));
 			}

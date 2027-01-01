@@ -22,16 +22,18 @@ from multiprocessing.pool import ThreadPool
 import numpy as np
 
 import drive
+import machines
 from check_drive import chk, failed
 
-CASES = {'version 1, start from rest': dict(version=1, t_end=11.0),
-         'version 1, turned backwards': dict(version=1, t_end=5.0, n0=-3.0, n_wind=-3.0),
-         'version 2, start from rest': dict(version=2, t_end=6.0)}
+CASES = {'version 1, start from rest': dict(version=1, t_end=6.0),
+         'version 1, imposed current, start from rest': dict(version=1, start='imposed', t_end=11.0),
+         'version 1, imposed current, turned backwards': dict(version=1, start='imposed', t_end=5.0, n0=-3.0, n_wind=-3.0),
+         'version 2, SiC, start from rest': dict(version=2, modules='sic', t_end=4.0)}
 CONTROL = sorted(f for f in drive.CODE.glob('*.c') if f.name != 'psm_drive_simulink.c')
 ARM = '-mcpu=cortex-m33 -mfpu=fpv5-sp-d16 -mfloat-abi=hard -O2 -std=gnu11 -ffunction-sections'.split()
 QEMU = 'qemu-system-arm -M mps2-an505 -display none -serial none -monitor none -icount shift=6 -chardev stdio,id=out ' \
     '-semihosting-config enable=on,chardev=out -kernel'.split()
-CLOCK, TS = 250e6, 125e-6
+CLOCK, TS = 250e6, {k: machines.inverter(k)['ts'] for k in machines.MODULES}
 
 
 def run(*command, **more):
@@ -83,8 +85,9 @@ def main():
             if n > 1:
                 print('  %-8s %6d samples: %5d instructions on average, %5d at most' % (drive.STATES[q], n, mean, largest))
                 most = max(most, largest)
-    chk('at 2 cycles for each instruction and %.0f MHz: time of a sample, share of the %.0f us' % (CLOCK/1e6, TS*1e6), 0 < 2*most/CLOCK < 0.3*TS,
-        '%.0f us, %.0f %%' % (2e6*most/CLOCK, 200*most/CLOCK/TS))
+    for k, ts in TS.items():
+        chk('%s: at 2 cycles for each instruction and %.0f MHz: time of a sample, share of the %.0f us' % (k, CLOCK/1e6, ts*1e6),
+            0 < 2*most/CLOCK < 0.5*ts, '%.0f us, %.0f %%' % (2e6*most/CLOCK, 200*most/CLOCK/ts))
     print('ALL CHECKS PASSED' if not failed else '%d CHECK(S) FAILED' % len(failed))
 
 

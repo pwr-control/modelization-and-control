@@ -1,18 +1,23 @@
-function param = setup_param(case_name, version)
+function param = setup_param(case_name, version, modules, start)
 %SETUP_PARAM  Everything that inv_psm_sensorless.slx needs, in the struct param.
 %
-%   param = setup_param                            version 1, start from rest
-%   param = setup_param(case_name, version)
+%   param = setup_param                                       version 1, start from rest
+%   param = setup_param(case_name, version)                   IGBT, start with the injection
+%   param = setup_param(case_name, version, modules, start)
 %
-%   version      1   little saliency, Ld/Lq = 0.74; start from rest with an imposed current
-%                2   strong saliency, the same machine with Lq/Ld = 2.5; start from rest with the injection
+%   version      1   little saliency, Ld/Lq = 0.74
+%                2   strong saliency, the same machine with Lq/Ld = 2.5
+%   modules      'igbt'       the inverter of inv_psm, 4 kHz
+%                'sic'        SiC MOSFET, modules SKM1700MB20R4S2I4 of the library, 10 kHz
+%   start        'injection'  from rest the position of the rotor comes from an injected voltage
+%                'imposed'    an imposed current (I-f) turns the rotor until the back-EMF is large enough
 %   case_name    'rest'       start from rest
 %                'wind'       the wind turns the turbine backwards at 3 r/min
 %                'coast'      the turbine already turns at 7.5 r/min and the wind gives the rated torque at 15 r/min: generator
 %                'dip'        the DC source is missing for 1 s while the machine is a motor at the rated speed
 %                'slow_down'  the speed reference goes from 15 to 7.5 r/min with the wind: generator
-%                'stop'       the speed reference is zero and the wind gives the rated torque: version 2 holds the turbine still,
-%                             version 1 stays at its lowest speed, 1.5 r/min
+%                'stop'       the speed reference is zero and the wind gives the rated torque: with the injection the turbine stands
+%                             still, with the imposed current it goes on at the lowest speed, 1.5 r/min
 %
 %   Groups: param.sim, .time, .motor, .load, .source, .dclink, .inv, .meas, .ctrl.
 %   The control reads only the data of the machine (param.motor.data), those of the inverter (param.inv.data) and its settings
@@ -20,22 +25,43 @@ function param = setup_param(case_name, version)
 
     if nargin < 1, case_name = 'rest'; end
     if nargin < 2, version = 1; end
+    if nargin < 3, modules = 'igbt'; end
+    if nargin < 4, start = 'injection'; end
     assert(any(version == [1 2]), 'setup_param: version 1 or 2');
+    assert(any(strcmp(start, {'injection', 'imposed'})), 'setup_param: start injection or imposed');
     rpm = pi/30;
 
-    %% Time
-    param.time.fpwm = 4e3;                              % [Hz] carrier
+    %% Modules and carrier
+    switch modules
+        case 'igbt'
+            % inv690V_250kW of inv_psm/private/inv_hw_param.m
+            param.time.fpwm = 4e3;                      % [Hz] carrier
+            param.time.dead_time = 3e-6;                % [s]
+            param.time.tc = 1e-6;                       % [s] step of the power stage; ts and the dead time are multiples of it
+            param.inv.Ron = 1.85e-3;                    % [Ohm] block three_phase_bridge_two_level_ideal_switch
+            param.inv.Vf = 0.35;                        % [V]
+            param.inv.Rd = 1.85e-3;                     % [Ohm]
+            param.ctrl.f_inject = 500;                  % [Hz] injected voltage
+        case 'sic'
+            % Ron, Vf, Rd: datasheet of the module in the library (device_datasheets), chip at 150 C and terminals. The carrier is an
+            % assumption. Dead time: at 200 A the datasheet has 1.1 us from the signal to the end of the turn-off, more with less
+            % current.
+            param.time.fpwm = 10e3;
+            param.time.dead_time = 1.5e-6;
+            param.time.tc = 0.5e-6;
+            param.inv.Ron = 2.39e-3;
+            param.inv.Vf = 2.29;
+            param.inv.Rd = 2.24e-3;
+            param.ctrl.f_inject = 1000;
+        otherwise
+            error('setup_param: modules %s not known', modules);
+    end
     param.time.ts = 1/param.time.fpwm/2;                % [s] between two TRGO: both ends of the carrier
-    param.time.tc = 1e-6;                               % [s] step of the power stage; ts and the dead time are multiples of it
-    param.time.dead_time = 3e-6;                        % [s]
 
     %% Inverter
-    % inv690V_250kW of inv_psm/private/inv_hw_param.m; the thresholds of the DC link are those of the control
+    % the rest of inv690V_250kW, the same with the two kinds of modules; the thresholds of the DC link are those of the control
     param.inv.L_out = 230e-6;                           % [H] output inductor
     param.inv.R_out = 157*0.05*param.inv.L_out;         % [Ohm]
-    param.inv.Ron = 1.85e-3;                            % [Ohm] block three_phase_bridge_two_level_ideal_switch
-    param.inv.Vf = 0.35;                                % [V]
-    param.inv.Rd = 1.85e-3;                             % [Ohm]
     param.inv.m_max = 0.98;                             % largest duty cycle of the modulator
     param.inv.i_max = 800;                              % [A] peak, limit of the control
     param.inv.i_trip = 1200;                            % [A] peak
@@ -107,7 +133,9 @@ function param = setup_param(case_name, version)
     %% Control
     % time from rest to n_nom with the base torque, machine and turbine
     param.motor.t_mech = (param.motor.J + param.load.J)*m.n_nom*rpm/param.motor.tau_bez;      % [s]
-    param.ctrl.settings = settings(param.motor.t_mech, param.motor.omega_bez, version - 1);
+    U_INJECT = [0.8, 0.4];                              % [pu] injected voltage, version 1 and 2: a small saliency needs more
+    param.ctrl.settings = settings(param.motor.t_mech, param.motor.omega_bez, double(strcmp(start, 'injection')), ...
+        U_INJECT(version), param.ctrl.f_inject);
     param.ctrl.settings_data = cell2mat(struct2cell(param.ctrl.settings)).';
     param.ctrl.n_ref = m.n_nom;                         % [r/min]
     param.ctrl.t_ref2 = 1e3;                            % [s] from here the reference is n_ref2
@@ -115,6 +143,8 @@ function param = setup_param(case_name, version)
 
     %% What happens
     param.sim.case = case_name;
+    param.sim.modules = modules;
+    param.sim.start = start;
     param.sim.n_0 = 0;                                  % [r/min] speed when the drive is switched on
     switch case_name
         case 'rest'
@@ -163,31 +193,31 @@ function param = setup_param(case_name, version)
     param.sim.log_names = [{'n', 'tau_m', 'tau_load', 'theta', 'i_u', 'i_v', 'i_w', 'u_dc'}, param.sim.log_drive];
 end
 
-function s = settings(t_mech, omega_b, injection)
-    % psm_settings_t of ccode/psm_drive.h, the same values and the same order as psm_settings_default(): per unit of the machine,
-    % seconds, speed of the observer in rad/s. t_mech: time from rest to the rated speed with the rated torque [s], omega_b: rated
-    % electrical speed [rad/s].
+function s = settings(t_mech, omega_b, injection, u_inject, f_inject)
+    % psm_settings_t of ccode/psm_drive.h in its order; where nothing is chosen, the values of psm_settings_default(). Per unit of the
+    % machine, seconds, speed of the observer in rad/s. t_mech: time from rest to the rated speed with the rated torque [s],
+    % omega_b: rated electrical speed [rad/s].
     % reference
     s.ramp = min(0.1, 0.4/t_mech);      % [pu/s] ramp of the speed reference
     s.i_max = 1.3;          % limit of the current, below that of the inverter
     s.i_weak = 1.0;         % largest current against the magnets when the voltage is not enough
-    % start with an imposed current
-    s.injection = injection;            % 0: this start, 1: the start with the injection
-    s.i_start = 1.0;        % imposed current
+    s.injection = injection;            % 1: start and low speed with the injection, 0: with the imposed current
+    % imposed current
+    s.i_start = 1.0;        % its amplitude
     s.t_align = 1.5*sqrt(t_mech);       % [s] for the rotor to come to rest on the axis: 0.6 to 3 times this value
     s.a_start = 0.15/t_mech;            % [pu/s] acceleration of the imposed current
     s.k_theta = 0.9*sqrt(t_mech/(omega_b*s.i_start));   % [s] damping: the imposed current is set back by k_theta times the excess of speed
     s.w_release = 0.15;     % from this speed on the observer follows the back-EMF, no longer the imposed current
     s.w_hold = 0.2;         % speed of the imposed current until the loop closes
     s.w_low = 0.1;          % lowest speed in closed loop
-    % start with the injection
-    s.u_inject = 0.4;       % amplitude of the injected voltage
+    % injection
+    s.u_inject = u_inject;  % amplitude of the voltage
+    s.f_inject = f_inject;  % [Hz] its frequency; ten times the bandwidth that the current has meanwhile
     s.i_push = 0.5;         % current that turns the rotor a little, to tell north from south
     s.w_1 = 0.1;            % angle from the injection below this speed
     s.w_2 = 0.2;            % from the back-EMF above this one
     % regulators
     s.f_current = 200;      % [Hz] bandwidth of the current
-    s.f_inject = 50;        % [Hz] the same with the injection
     s.kp_w = 2*t_mech;      % speed
     s.ki_w = t_mech;        % [1/s]
     s.f_speed = 2.5;        % [Hz] filter of the speed

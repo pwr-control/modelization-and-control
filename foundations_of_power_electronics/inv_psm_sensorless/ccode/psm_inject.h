@@ -15,25 +15,31 @@
 #include <psm_machine.h>
 #include <psm_vec.h>
 
-#define PSM_INJECT_N			16		/* samples in a period: 500 Hz with ts = 125 us */
+#define PSM_INJECT_SIZE			64		/* most samples in a period */
 #define PSM_INJECT_FADE			0.02f	/* [s] to switch the injection on and off */
 #define PSM_INJECT_LIMIT		0.5f	/* [rad] largest value of delta */
 
 typedef struct psm_inject_s {
 	float		u;			/* amplitude of the voltage [pu] */
 	float		k;			/* [pu] */
+	float		a;			/* [rad] */
 	float		fade;		/* change of the level in a sample */
 	float		level;		/* 0: off, 1: on */
+	int			size;		/* N: samples in a period */
 	int			n;
-	PSM_VEC		i[PSM_INJECT_N];
-	float		e[PSM_INJECT_N];
+	PSM_VEC		i[PSM_INJECT_SIZE];
+	float		e[PSM_INJECT_SIZE];
+	/* sums over the last N samples, and over those since n = 0, which replace them at the end of the period: no rounding error adds up */
+	PSM_VEC		i_sum, i_new;
+	float		e_sum, e_new;
 	/* outputs */
 	PSM_VEC		mean;		/* current without the injection */
 	float		delta;		/* error of the estimated angle [rad] */
 } psm_inject_t;
 #define PSM_INJECT_T psm_inject_t
 
-void psm_inject_init(PSM_INJECT_T *x, const PSM_PAR *p, float u, float ts, float omega_b);
+/* f: frequency [Hz], rounded to a period of 8 to PSM_INJECT_SIZE samples */
+void psm_inject_init(PSM_INJECT_T *x, const PSM_PAR *p, float u, float f, float ts, float omega_b);
 /* before every start: current in the estimated frame */
 void psm_inject_start(PSM_INJECT_T *x, PSM_VEC idq);
 /* the estimated frame is turned by 180 degrees */

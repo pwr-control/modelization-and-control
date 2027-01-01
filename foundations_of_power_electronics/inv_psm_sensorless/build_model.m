@@ -122,7 +122,7 @@ function source_and_dclink(sys)
     v = put(library_block('fl_lib', 'Voltage Sensor'), sys, 'voltage of the dclink', [860 140 900 180], ...
         'BlockRotation', 90, 'BlockMirror', 'off');     % plus above, minus and output below, the output on the right
     ground = put(library_block('fl_lib', 'Electrical Reference'), sys, 'reference', [430 295 450 315]);
-    % Partitioning: some forty times as fast as Backward Euler; they differ less from each other than from half the step
+    % Partitioning is some forty times as fast as Backward Euler; halving the step changes the results more than this choice
     solver = put(library_block('nesl_utility', 'Solver Configuration'), sys, 'solver', row(300, minus, 40, 30), ...
         'UseLocalSolver', 'on', 'LocalSolverChoice', 'NE_PARTITIONING_ADVANCER', 'LocalSolverSampleTime', 'param.time.tc');
     meas = put(library_block('nesl_utility', 'PS-Simulink Converter'), sys, 'to Simulink', row(930, 215, 20, 16), 'Unit', 'V');

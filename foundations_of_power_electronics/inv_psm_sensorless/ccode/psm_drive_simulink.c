@@ -53,11 +53,11 @@ static void load(const float *data, const float *inverter, const float *settings
 	s.w_hold = *v++;
 	s.w_low = *v++;
 	s.u_inject = *v++;
+	s.f_inject = *v++;
 	s.i_push = *v++;
 	s.w_1 = *v++;
 	s.w_2 = *v++;
 	s.f_current = *v++;
-	s.f_inject = *v++;
 	s.kp_w = *v++;
 	s.ki_w = *v++;
 	s.f_speed = *v++;

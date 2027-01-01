@@ -43,7 +43,8 @@ for k = 1:size(panels, 1)
         legend(h, curves(:, 2), 'Location', 'best', 'Box', 'off');
     end
     if k == 1
-        title(sprintf('%s, case %s', param.motor.name, strrep(param.sim.case, '_', ' ')), 'FontWeight', 'normal');
+        title(sprintf('%s, %s, %s, case %s', param.motor.name, param.sim.modules, param.sim.start, strrep(param.sim.case, '_', ' ')), ...
+            'FontWeight', 'normal');
     end
 end
 xlabel('time [s]');

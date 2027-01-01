@@ -8,7 +8,7 @@
 #define T_VOLTAGE		0.01f	/* [s] filter of the available voltage: the ripple of the DC link is not followed */
 #define D_RATE			10.0f	/* [pu/s] largest change of the current along d */
 /* LISTEN */
-#define N_SHORT			6		/* samples of short circuit at the beginning, at most: the first two have no effect yet */
+#define T_SHORT			0.5e-3f	/* [s] short circuit at the beginning, at most */
 #define I_SHORT			0.15f	/* [pu] current that ends the short circuit */
 /* start with an imposed current */
 #define T_RAMP			0.2f	/* [s] rise of the imposed current */
@@ -24,14 +24,15 @@
 #define T_FIND			0.2f	/* [s] to find the axis of the magnets, and the speed if the rotor turns slowly */
 #define TRAVEL			0.5f	/* [rad] the push must turn the rotor by this angle to tell north from south */
 #define T_PUSH			0.25f	/* share of t_align after which the torque that turns the rotor becomes larger */
+#define SLOW_INJECT		0.1f	/* bandwidth of the current regulators while the injection is on, over its frequency */
 
-void psm_settings_default(PSM_SETTINGS *s, float t_mech, float omega_b, int injection)
+void psm_settings_default(PSM_SETTINGS *s, float t_mech, float omega_b)
 {
 	s->ramp = fminf(0.1f, 0.4f/t_mech);
 	s->i_max = 1.3f;
 	s->i_weak = 1.0f;
 
-	s->injection = injection;
+	s->injection = 1;
 	s->i_start = 1.0f;
 	s->t_align = 1.5f*sqrtf(t_mech);
 	s->a_start = 0.15f/t_mech;
@@ -41,12 +42,12 @@ void psm_settings_default(PSM_SETTINGS *s, float t_mech, float omega_b, int inje
 	s->w_low = 0.1f;
 
 	s->u_inject = 0.4f;
+	s->f_inject = 500.0f;
 	s->i_push = 0.5f;
 	s->w_1 = 0.1f;
 	s->w_2 = 0.2f;
 
 	s->f_current = 200.0f;
-	s->f_inject = 50.0f;
 	s->kp_w = 2.0f*t_mech;
 	s->ki_w = t_mech;
 	s->f_speed = 2.5f;
@@ -117,7 +118,7 @@ void psm_drive_init(PSM_DRIVE *d, const PSM_DATA *data, const PSM_INVERTER *inv,
 	d->set.i_start = fminf(d->set.i_start, d->set.i_max);
 	d->set.i_push = fminf(d->set.i_push, d->set.i_max);
 	psm_listen_init(&d->listen, inv->ts, d->base.omega);
-	psm_inject_init(&d->inject, &d->par, d->set.u_inject, inv->ts, d->base.omega);
+	psm_inject_init(&d->inject, &d->par, d->set.u_inject, d->set.f_inject, inv->ts, d->base.omega);
 	psm_obsv_init(&d->obsv, inv->ts, d->base.omega);
 }
 
@@ -510,15 +511,16 @@ static PSM_VEC listen_loop(PSM_DRIVE *d)
 	const float ts = d->inv.ts;
 	const float wc = PSM_2PI*d->set.f_current;
 	const float kp = wc*d->par.lq/d->base.omega;
+	const int n_short = 2 + (int)(T_SHORT/ts + 0.5f);		/* the first two samples have no effect yet */
 	const PSM_VEC e = d->i_int;
 	PSM_VEC v;
 
-	if (d->n_listen < N_SHORT) {
+	if (d->n_listen < n_short) {
 		d->n_listen++;
-		if (d->n_listen == N_SHORT || (d->n_listen > 2 && psm_abs(d->i) > I_SHORT)) {
+		if (d->n_listen == n_short || (d->n_listen > 2 && psm_abs(d->i) > I_SHORT)) {
 			d->i_int = psm_scale(d->i, -d->par.lq/((float)(d->n_listen - 2)*d->h));
 			d->w_emf = 0.0f;
-			d->n_listen = N_SHORT;
+			d->n_listen = n_short;
 		}
 		return psm_vec(0.0f, 0.0f);
 	}
@@ -543,7 +545,7 @@ static PSM_VEC magnet_loop(PSM_DRIVE *d)
 	PSM_VEC forward = decoupling(d, i, o->omega, d->par.psi_m);
 
 	forward.x += d->u_hf;
-	return current_loop(d, i, forward, o->theta, o->omega, (1.0f - x)*d->set.f_current + x*d->set.f_inject);
+	return current_loop(d, i, forward, o->theta, o->omega, (1.0f - x)*d->set.f_current + x*SLOW_INJECT*d->set.f_inject);
 }
 
 /* duty cycles: voltage, compensation of the dead time, common mode in the middle */
