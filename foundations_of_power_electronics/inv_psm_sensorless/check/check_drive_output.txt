@@ -1,0 +1,789 @@
+$ python3 check/check_drive.py files observer cases starts low inject saliency speed lost listen data idle offset warm random
+files
+  wrapper: names and order of psm_data_t                                               7 values  OK
+  wrapper: names and order of psm_inverter_t                                           14 values  OK
+  wrapper: names and order of psm_settings_t                                           38 values  OK
+  log: signals of param.sim.log_drive are outputs of the wrapper                         OK
+  1, settings: names and order of psm_settings_t, values of psm_settings_default() and machines.py   OK
+  1, inverter: names and order of psm_inverter_t, carrier and modules: setup_param.m = machines.py   OK
+  1, machine: setup_param.m = machines.py                                                OK
+  2, settings: names and order of psm_settings_t, values of psm_settings_default() and machines.py   OK
+  2, inverter: names and order of psm_inverter_t, carrier and modules: setup_param.m = machines.py   OK
+  2, machine: setup_param.m = machines.py                                                OK
+  1_imposed, settings: names and order of psm_settings_t, values of psm_settings_default() and machines.py   OK
+  1_imposed, inverter: names and order of psm_inverter_t, carrier and modules: setup_param.m = machines.py   OK
+  1_imposed, machine: setup_param.m = machines.py                                        OK
+  1_sic, settings: names and order of psm_settings_t, values of psm_settings_default() and machines.py   OK
+  1_sic, inverter: names and order of psm_inverter_t, carrier and modules: setup_param.m = machines.py   OK
+  1_sic, machine: setup_param.m = machines.py                                            OK
+  2_sic, settings: names and order of psm_settings_t, values of psm_settings_default() and machines.py   OK
+  2_sic, inverter: names and order of psm_inverter_t, carrier and modules: setup_param.m = machines.py   OK
+  2_sic, machine: setup_param.m = machines.py                                            OK
+  1_bemf, settings: names and order of psm_settings_t, values of psm_settings_default() and machines.py   OK
+  1_bemf, inverter: names and order of psm_inverter_t, carrier and modules: setup_param.m = machines.py   OK
+  1_bemf, machine: setup_param.m = machines.py                                           OK
+  2_bemf, settings: names and order of psm_settings_t, values of psm_settings_default() and machines.py   OK
+  2_bemf, inverter: names and order of psm_inverter_t, carrier and modules: setup_param.m = machines.py   OK
+  2_bemf, machine: setup_param.m = machines.py                                           OK
+  1_sic_bemf, settings: names and order of psm_settings_t, values of psm_settings_default() and machines.py   OK
+  1_sic_bemf, inverter: names and order of psm_inverter_t, carrier and modules: setup_param.m = machines.py   OK
+  1_sic_bemf, machine: setup_param.m = machines.py                                       OK
+  2_sic_bemf, settings: names and order of psm_settings_t, values of psm_settings_default() and machines.py   OK
+  2_sic_bemf, inverter: names and order of psm_inverter_t, carrier and modules: setup_param.m = machines.py   OK
+  2_sic_bemf, machine: setup_param.m = machines.py                                       OK
+  turbine, source, sensors: setup_param.m = machines.py                                  OK
+  1, case rest: setup_param.m = CASES of this file                                       OK
+  1, case wind: setup_param.m = CASES of this file                                       OK
+  1, case coast: setup_param.m = CASES of this file                                      OK
+  1, case dip: setup_param.m = CASES of this file                                        OK
+  1, case slow_down: setup_param.m = CASES of this file                                  OK
+  1, case stop: setup_param.m = CASES of this file                                       OK
+  1, case resistance: setup_param.m = CASES of this file                                 OK
+  1_imposed, case rest: setup_param.m = CASES of this file                               OK
+  1_imposed, case wind: setup_param.m = CASES of this file                               OK
+observer: psm_obsv.c in single precision against the vectors of the note (Python, double precision), 200 steps for each block
+  version_1_low_saliency: gains                                                          OK
+    largest difference: angle 1.9e-06 rad, speed 5.7e-07, current 9.6e-07, flux 1.0e-05, chi 5.1e-07 pu, x0 3.4e-06 rad/s
+  version_1_low_saliency: same states, block after block                                 OK
+  version_2_salient: gains                                                               OK
+    largest difference: angle 2.3e-06 rad, speed 6.6e-07, current 2.3e-06, flux 5.0e-06, chi 5.7e-07 pu, x0 4.1e-06 rad/s
+  version_2_salient: same states, block after block                                      OK
+cases: those of setup_param.m; n in r/min, torque in kNm, error of the angle of the magnets in degrees. With the imposed current
+  only the cases in which it matters
+  drive      case       | closed | speed at the end | torque |     angle error |   peak |   DC link | states
+                        |    [s] |    real   estim. | at end | largest  at end |    [A] |       [V] |
+  1          rest       |   0.85 |   15.03    15.03 |    183 |     3.3     0.1 |    571 | 1066-1071 | OFF LISTEN INJECT CLOSED
+  1          wind       |   0.71 |   15.04    15.04 |    192 |     4.5     0.3 |    572 | 1066-1071 | OFF LISTEN CLOSED
+  1          coast      |   0.32 |   15.01    15.01 |   -182 |     7.3     0.6 |    523 | 1069-1073 | OFF LISTEN CLOSED
+  1          dip        |   0.32 |   13.95    13.92 |    190 |     3.3     0.4 |    548 |  900-1187 | OFF LISTEN CLOSED
+  1          slow_down  |   0.32 |    7.35     7.34 |   -136 |     1.5     0.2 |    496 | 1069-1072 | OFF LISTEN CLOSED
+  1          stop       |   0.55 |   -0.08    -0.10 |   -182 |     8.0     2.7 |    576 | 1068-1073 | OFF LISTEN CLOSED
+  1          resistance |   0.32 |   15.01    15.01 |   -182 |     7.4     1.9 |    444 | 1069-1073 | OFF LISTEN CLOSED
+  2          rest       |   0.85 |   15.02    15.02 |    183 |     3.0     0.1 |    535 | 1066-1071 | OFF LISTEN INJECT CLOSED
+  2          wind       |   0.71 |   15.02    15.02 |    192 |     3.5     0.2 |    552 | 1066-1071 | OFF LISTEN CLOSED
+  2          coast      |   0.32 |   15.01    15.01 |   -182 |     7.4     0.6 |    492 | 1069-1073 | OFF LISTEN CLOSED
+  2          dip        |   0.32 |   14.04    14.00 |    189 |     3.5     0.3 |    529 |  900-1187 | OFF LISTEN CLOSED
+  2          slow_down  |   0.32 |    7.40     7.39 |   -135 |     1.7     0.3 |    461 | 1069-1073 | OFF LISTEN CLOSED
+  2          stop       |   0.55 |   -0.02    -0.03 |   -184 |     7.7     2.2 |    577 | 1068-1072 | OFF LISTEN CLOSED
+  2          resistance |   0.32 |   15.01    15.01 |   -183 |     7.4     1.7 |    426 | 1069-1073 | OFF LISTEN CLOSED
+  1_imposed  rest       |   9.44 |   15.05    15.05 |    183 |     1.0     0.1 |    571 | 1066-1072 | OFF LISTEN ALIGN IMPOSED CLOSED
+  1_imposed  wind       |   8.96 |   15.09    15.09 |    195 |     1.0     0.2 |    571 | 1066-1072 | OFF LISTEN BRAKE IMPOSED CLOSED
+  1_imposed  stop       |   0.55 |    1.49     1.49 |   -180 |     8.0     0.4 |    570 | 1069-1072 | OFF LISTEN CLOSED
+  1_sic      rest       |   0.84 |   15.03    15.03 |    183 |     2.6     0.1 |    570 | 1067-1071 | OFF LISTEN INJECT CLOSED
+  1_sic      wind       |   0.71 |   15.04    15.04 |    192 |     2.6     0.1 |    570 | 1067-1071 | OFF LISTEN CLOSED
+  1_sic      coast      |   0.32 |   15.01    15.02 |   -182 |     7.4     0.6 |    520 | 1070-1072 | OFF LISTEN CLOSED
+  1_sic      dip        |   0.32 |   13.96    13.92 |    190 |     4.0     0.3 |    545 |  900-1187 | OFF LISTEN CLOSED
+  1_sic      slow_down  |   0.32 |    7.35     7.35 |   -136 |     1.4     0.1 |    497 | 1069-1072 | OFF LISTEN CLOSED
+  1_sic      stop       |   0.55 |   -0.09    -0.07 |   -181 |     9.1     2.3 |    575 | 1068-1072 | OFF LISTEN CLOSED
+  1_sic      resistance |   0.32 |   15.01    15.01 |   -182 |     6.6     1.5 |    441 | 1069-1072 | OFF LISTEN CLOSED
+  2_sic      rest       |   0.83 |   15.02    15.02 |    183 |     2.2     0.1 |    535 | 1067-1070 | OFF LISTEN INJECT CLOSED
+  2_sic      wind       |   0.87 |   15.02    15.02 |    192 |     1.9     0.1 |    555 | 1067-1071 | OFF LISTEN INJECT CLOSED
+  2_sic      coast      |   0.32 |   15.01    15.01 |   -182 |     7.7     0.6 |    488 | 1070-1072 | OFF LISTEN CLOSED
+  2_sic      dip        |   0.32 |   14.04    14.01 |    189 |     3.5     0.2 |    527 |  900-1187 | OFF LISTEN CLOSED
+  2_sic      slow_down  |   0.32 |    7.40     7.39 |   -135 |     1.9     0.2 |    461 | 1069-1072 | OFF LISTEN CLOSED
+  2_sic      stop       |   0.55 |   -0.02    -0.00 |   -184 |     8.5     1.8 |    576 | 1068-1072 | OFF LISTEN CLOSED
+  2_sic      resistance |   0.32 |   15.01    15.01 |   -182 |     7.1     1.4 |    427 | 1070-1072 | OFF LISTEN CLOSED
+  1_bemf     rest       |   0.85 |   15.03    15.03 |    183 |     3.5     0.4 |    571 | 1066-1071 | OFF LISTEN INJECT CLOSED
+  1_bemf     wind       |   0.71 |   15.03    15.04 |    192 |     4.0     0.2 |    572 | 1066-1071 | OFF LISTEN CLOSED
+  1_bemf     coast      |   0.32 |   15.01    15.02 |   -182 |     3.4     0.3 |    523 | 1069-1073 | OFF LISTEN CLOSED
+  1_bemf     dip        |   0.32 |   13.97    13.93 |    190 |     9.0     0.4 |    552 |  899-1189 | OFF LISTEN CLOSED
+  1_bemf     slow_down  |   0.32 |    7.35     7.34 |   -136 |     2.2     0.4 |    499 | 1069-1072 | OFF LISTEN CLOSED
+  1_bemf     stop       |   0.55 |   -0.07    -0.09 |   -182 |     3.8     3.0 |    583 | 1068-1073 | OFF LISTEN CLOSED
+  1_bemf     resistance |   0.32 |   15.01    15.01 |   -182 |     2.1     0.4 |    441 | 1069-1073 | OFF LISTEN CLOSED
+  2_bemf     rest       |   0.85 |   15.02    15.02 |    183 |     2.8     0.4 |    535 | 1066-1071 | OFF LISTEN INJECT CLOSED
+  2_bemf     wind       |   0.71 |   15.02    15.02 |    192 |     4.0     0.4 |    554 | 1066-1071 | OFF LISTEN CLOSED
+  2_bemf     coast      |   0.32 |   15.01    15.01 |   -182 |     3.1     0.4 |    493 | 1069-1073 | OFF LISTEN CLOSED
+  2_bemf     dip        |   0.32 |   14.07    14.04 |    189 |     8.7     0.4 |    534 |  900-1187 | OFF LISTEN CLOSED
+  2_bemf     slow_down  |   0.32 |    7.40     7.39 |   -135 |     2.2     0.3 |    462 | 1069-1073 | OFF LISTEN CLOSED
+  2_bemf     stop       |   0.55 |   -0.01    -0.02 |   -184 |     4.1     2.3 |    579 | 1068-1073 | OFF LISTEN CLOSED
+  2_bemf     resistance |   0.32 |   15.01    15.01 |   -182 |     2.2     0.5 |    425 | 1069-1073 | OFF LISTEN CLOSED
+  1_sic_bemf rest       |   0.84 |   15.03    15.02 |    183 |     2.4     0.3 |    570 | 1067-1071 | OFF LISTEN INJECT CLOSED
+  1_sic_bemf wind       |   0.71 |   15.03    15.04 |    191 |     2.5     0.2 |    570 | 1067-1071 | OFF LISTEN CLOSED
+  1_sic_bemf coast      |   0.32 |   15.01    15.02 |   -182 |     3.3     0.3 |    520 | 1070-1072 | OFF LISTEN CLOSED
+  1_sic_bemf dip        |   0.32 |   13.97    13.93 |    190 |     9.8     0.2 |    548 |  899-1189 | OFF LISTEN CLOSED
+  1_sic_bemf slow_down  |   0.32 |    7.35     7.34 |   -136 |     3.7     0.3 |    497 | 1069-1072 | OFF LISTEN CLOSED
+  1_sic_bemf stop       |   0.55 |   -0.08    -0.06 |   -181 |     5.1     2.4 |    576 | 1068-1072 | OFF LISTEN CLOSED
+  1_sic_bemf resistance |   0.32 |   15.01    15.01 |   -182 |     2.3     0.4 |    440 | 1069-1072 | OFF LISTEN CLOSED
+  2_sic_bemf rest       |   0.83 |   15.02    15.02 |    183 |     2.1     0.4 |    539 | 1067-1070 | OFF LISTEN INJECT CLOSED
+  2_sic_bemf wind       |   0.87 |   15.02    15.02 |    192 |     2.1     0.4 |    559 | 1067-1071 | OFF LISTEN INJECT CLOSED
+  2_sic_bemf coast      |   0.32 |   15.01    15.01 |   -182 |     3.1     0.3 |    489 | 1070-1072 | OFF LISTEN CLOSED
+  2_sic_bemf dip        |   0.32 |   14.07    14.04 |    189 |     9.7     0.3 |    532 |  899-1187 | OFF LISTEN CLOSED
+  2_sic_bemf slow_down  |   0.32 |    7.40     7.40 |   -135 |     3.3     0.3 |    462 | 1069-1072 | OFF LISTEN CLOSED
+  2_sic_bemf stop       |   0.55 |   -0.02    -0.00 |   -184 |     4.3     2.0 |    576 | 1068-1072 | OFF LISTEN CLOSED
+  2_sic_bemf resistance |   0.32 |   15.01    15.01 |   -182 |     2.1     0.7 |    429 | 1070-1072 | OFF LISTEN CLOSED
+  closed loop at the end, no fault                                                       OK
+  largest error of the angle [deg]                                                     9.8  OK
+  largest current [A], limit of the control 568                                        583  OK
+starts: from 14 speeds, each with 4 or 8 positions of the rotor
+  drive       speed |    good |  loop closed [s] | largest angle err. [deg] |    peak | DC link
+               [pu] |         |    from       to | after closing at the end |     [A] |     [V]
+  1           -0.60 |   8/  8 |    0.32     0.32 |           2.6        0.8 |     148 |    1071
+  1           -0.30 |   8/  8 |    0.50     0.51 |           5.6        1.3 |     208 |    1071
+  1           -0.10 |   8/  8 |    0.57     0.57 |           4.4        0.7 |     251 |    1071
+  1           -0.05 |   8/  8 |    0.73     0.83 |           4.0        0.7 |     250 |    1071
+  1           -0.03 |   8/  8 |    0.79     1.19 |           4.2        0.8 |     255 |    1071
+  1            0.00 |   8/  8 |    0.84     0.88 |           5.2        0.9 |     261 |    1071
+  1            0.03 |   8/  8 |    0.78     1.20 |           4.2        0.8 |     257 |    1071
+  1            0.05 |   8/  8 |    0.70     0.85 |           3.5        0.3 |     265 |    1071
+  1            0.10 |   8/  8 |    0.56     0.57 |           3.8        0.2 |     262 |    1071
+  1            0.20 |   8/  8 |    0.73     0.74 |           2.1        0.2 |     283 |    1071
+  1            0.50 |   8/  8 |    0.33     0.33 |           4.7        0.2 |     333 |    1070
+  1            1.00 |   8/  8 |    0.32     0.32 |           4.3        0.3 |     446 |    1071
+  1            1.20 |   8/  8 |    0.32     0.32 |           4.7        0.3 |     325 |    1072
+  1            1.40 |   8/  8 |    0.32     0.32 |          10.8        0.6 |     597 |    1074
+  2           -0.60 |   8/  8 |    0.32     0.32 |           2.6        0.8 |     146 |    1071
+  2           -0.30 |   8/  8 |    0.50     0.51 |           5.0        1.3 |     202 |    1071
+  2           -0.10 |   8/  8 |    0.57     0.57 |           3.9        1.2 |     250 |    1071
+  2           -0.05 |   8/  8 |    0.72     0.82 |           3.7        0.6 |     245 |    1071
+  2           -0.03 |   8/  8 |    0.78     1.18 |           3.9        0.6 |     249 |    1071
+  2            0.00 |   8/  8 |    0.83     0.87 |           4.4        0.6 |     253 |    1071
+  2            0.03 |   8/  8 |    0.77     1.19 |           3.9        0.5 |     247 |    1071
+  2            0.05 |   8/  8 |    0.70     0.88 |           3.2        0.2 |     252 |    1071
+  2            0.10 |   8/  8 |    0.57     0.57 |           3.5        0.2 |     255 |    1071
+  2            0.20 |   8/  8 |    0.73     0.74 |           2.5        0.2 |     275 |    1071
+  2            0.50 |   8/  8 |    0.33     0.33 |           5.3        0.2 |     324 |    1071
+  2            1.00 |   8/  8 |    0.32     0.32 |           4.5        0.2 |     433 |    1071
+  2            1.20 |   8/  8 |    0.32     0.32 |           5.0        0.3 |     319 |    1071
+  2            1.40 |   8/  8 |    0.32     0.32 |           5.6        0.3 |     571 |    1071
+  1_imposed   -0.60 |   4/  4 |   10.19    10.21 |           1.2        0.2 |     571 |    1073
+  1_imposed   -0.30 |   4/  4 |    9.14     9.18 |           0.9        0.3 |     516 |    1072
+  1_imposed   -0.10 |   4/  4 |    9.20     9.21 |           1.0        0.1 |     440 |    1071
+  1_imposed   -0.05 |   4/  4 |    7.93     8.01 |           1.0        0.1 |     439 |    1071
+  1_imposed   -0.03 |   4/  4 |    8.53     9.55 |           1.0        0.2 |     441 |    1073
+  1_imposed    0.00 |   4/  4 |    8.42     9.57 |           1.3        0.1 |     442 |    1073
+  1_imposed    0.03 |   4/  4 |    8.56     9.33 |           1.1        0.1 |     442 |    1073
+  1_imposed    0.05 |   4/  4 |    6.08     6.15 |           1.5        0.1 |     442 |    1071
+  1_imposed    0.10 |   4/  4 |    4.40     4.46 |           1.6        0.1 |     566 |    1071
+  1_imposed    0.20 |   4/  4 |    0.73     0.74 |           8.6        0.6 |     202 |    1070
+  1_imposed    0.50 |   4/  4 |    0.33     0.33 |           4.1        0.2 |     331 |    1070
+  1_imposed    1.00 |   4/  4 |    0.32     0.32 |           4.2        0.3 |     445 |    1071
+  1_imposed    1.20 |   4/  4 |    0.32     0.32 |           4.4        0.3 |     326 |    1072
+  1_imposed    1.40 |   4/  4 |    0.32     0.32 |          10.9        0.6 |     603 |    1074
+  1_sic       -0.60 |   4/  4 |    0.32     0.32 |           3.7        0.8 |     145 |    1070
+  1_sic       -0.30 |   4/  4 |    0.50     0.51 |           5.2        0.8 |     201 |    1071
+  1_sic       -0.10 |   4/  4 |    0.57     0.57 |           2.9        0.7 |     245 |    1071
+  1_sic       -0.05 |   4/  4 |    0.69     0.80 |           2.5        0.5 |     246 |    1071
+  1_sic       -0.03 |   4/  4 |    0.78     1.19 |           2.7        1.0 |     250 |    1071
+  1_sic        0.00 |   4/  4 |    0.84     0.85 |           2.3        0.7 |     253 |    1071
+  1_sic        0.03 |   4/  4 |    0.77     1.19 |           2.3        0.7 |     250 |    1071
+  1_sic        0.05 |   4/  4 |    0.67     0.81 |           2.2        0.2 |     257 |    1071
+  1_sic        0.10 |   4/  4 |    0.56     0.59 |           2.5        0.2 |     260 |    1071
+  1_sic        0.20 |   4/  4 |    0.56     0.81 |           1.5        0.2 |     272 |    1071
+  1_sic        0.50 |   4/  4 |    0.33     0.33 |           7.3        0.3 |     333 |    1070
+  1_sic        1.00 |   4/  4 |    0.32     0.32 |           5.4        0.2 |     444 |    1071
+  1_sic        1.20 |   4/  4 |    0.32     0.32 |           5.8        0.3 |     326 |    1071
+  1_sic        1.40 |   4/  4 |    0.32     0.32 |           6.9        0.2 |     519 |    1081
+  2_sic       -0.60 |   4/  4 |    0.32     0.32 |           3.7        0.8 |     144 |    1070
+  2_sic       -0.30 |   4/  4 |    0.50     0.51 |           4.3        0.7 |     198 |    1070
+  2_sic       -0.10 |   4/  4 |    0.57     0.57 |           2.5        0.6 |     249 |    1071
+  2_sic       -0.05 |   4/  4 |    0.68     0.77 |           2.0        0.5 |     243 |    1070
+  2_sic       -0.03 |   4/  4 |    0.77     1.19 |           2.2        0.7 |     244 |    1070
+  2_sic        0.00 |   4/  4 |    0.83     0.85 |           1.9        0.4 |     245 |    1070
+  2_sic        0.03 |   4/  4 |    0.76     1.19 |           2.1        0.6 |     246 |    1070
+  2_sic        0.05 |   4/  4 |    0.65     0.83 |           1.9        0.2 |     247 |    1070
+  2_sic        0.10 |   4/  4 |    0.57     0.59 |           2.1        0.2 |     250 |    1071
+  2_sic        0.20 |   4/  4 |    0.54     0.81 |           1.2        0.1 |     285 |    1071
+  2_sic        0.50 |   4/  4 |    0.33     0.33 |           7.7        0.3 |     325 |    1070
+  2_sic        1.00 |   4/  4 |    0.32     0.32 |           5.6        0.2 |     432 |    1071
+  2_sic        1.20 |   4/  4 |    0.32     0.32 |           5.5        0.3 |     320 |    1071
+  2_sic        1.40 |   4/  4 |    0.32     0.32 |           6.5        0.2 |     540 |    1071
+  1_bemf      -0.60 |   4/  4 |    0.32     0.32 |           3.4        0.2 |     148 |    1071
+  1_bemf      -0.30 |   4/  4 |    0.50     0.51 |           4.0        2.3 |     211 |    1071
+  1_bemf      -0.10 |   4/  4 |    0.57     0.58 |           4.5        0.2 |     289 |    1071
+  1_bemf      -0.05 |   4/  4 |    0.69     0.83 |           4.1        0.3 |     256 |    1071
+  1_bemf      -0.03 |   4/  4 |    0.79     1.20 |           3.6        0.3 |     257 |    1071
+  1_bemf       0.00 |   4/  4 |    0.85     0.86 |           3.9        0.1 |     260 |    1071
+  1_bemf       0.03 |   4/  4 |    0.80     1.20 |           4.8        0.3 |     253 |    1071
+  1_bemf       0.05 |   4/  4 |    0.69     0.84 |           4.0        0.3 |     265 |    1071
+  1_bemf       0.10 |   4/  4 |    0.57     0.57 |           4.1        0.2 |     263 |    1071
+  1_bemf       0.20 |   4/  4 |    0.73     0.74 |           3.3        0.2 |     284 |    1071
+  1_bemf       0.50 |   4/  4 |    0.33     0.33 |           3.1        0.1 |     333 |    1071
+  1_bemf       1.00 |   4/  4 |    0.32     0.32 |           2.9        0.2 |     447 |    1071
+  1_bemf       1.20 |   4/  4 |    0.32     0.32 |           2.1        0.2 |     326 |    1072
+  1_bemf       1.40 |   4/  4 |    0.32     0.32 |           7.1        0.2 |     674 |    1074
+  2_bemf      -0.60 |   4/  4 |    0.32     0.32 |           3.4        0.3 |     147 |    1071
+  2_bemf      -0.30 |   4/  4 |    0.50     0.51 |           3.7        1.4 |     203 |    1071
+  2_bemf      -0.10 |   4/  4 |    0.57     0.57 |           3.5        0.3 |     294 |    1071
+  2_bemf      -0.05 |   4/  4 |    0.69     0.81 |           3.3        0.3 |     249 |    1071
+  2_bemf      -0.03 |   4/  4 |    0.78     1.20 |           3.3        0.2 |     247 |    1071
+  2_bemf       0.00 |   4/  4 |    0.84     0.86 |           3.1        0.1 |     250 |    1071
+  2_bemf       0.03 |   4/  4 |    0.77     1.20 |           3.8        0.5 |     249 |    1071
+  2_bemf       0.05 |   4/  4 |    0.69     0.81 |           3.5        0.3 |     251 |    1071
+  2_bemf       0.10 |   4/  4 |    0.57     0.57 |           3.3        0.2 |     263 |    1071
+  2_bemf       0.20 |   4/  4 |    0.73     0.74 |           2.6        0.3 |     274 |    1071
+  2_bemf       0.50 |   4/  4 |    0.33     0.33 |           3.7        0.2 |     327 |    1071
+  2_bemf       1.00 |   4/  4 |    0.32     0.32 |           3.3        0.3 |     436 |    1071
+  2_bemf       1.20 |   4/  4 |    0.32     0.32 |           2.6        0.2 |     320 |    1071
+  2_bemf       1.40 |   4/  4 |    0.32     0.32 |           4.4        0.5 |     572 |    1071
+  1_sic_bemf  -0.60 |   4/  4 |    0.32     0.32 |           3.7        0.4 |     147 |    1070
+  1_sic_bemf  -0.30 |   4/  4 |    0.50     0.51 |           4.1        0.7 |     208 |    1071
+  1_sic_bemf  -0.10 |   4/  4 |    0.57     0.57 |           2.9        0.2 |     291 |    1071
+  1_sic_bemf  -0.05 |   4/  4 |    0.68     0.81 |           2.6        0.4 |     250 |    1071
+  1_sic_bemf  -0.03 |   4/  4 |    0.78     1.21 |           2.9        0.4 |     252 |    1071
+  1_sic_bemf   0.00 |   4/  4 |    0.84     0.85 |           3.0        0.3 |     256 |    1071
+  1_sic_bemf   0.03 |   4/  4 |    0.76     1.20 |           2.7        0.3 |     258 |    1071
+  1_sic_bemf   0.05 |   4/  4 |    0.67     0.79 |           2.2        0.2 |     256 |    1071
+  1_sic_bemf   0.10 |   4/  4 |    0.56     0.58 |           2.6        0.2 |     262 |    1071
+  1_sic_bemf   0.20 |   4/  4 |    0.55     0.81 |           1.9        0.2 |     297 |    1071
+  1_sic_bemf   0.50 |   4/  4 |    0.33     0.33 |           4.8        0.3 |     336 |    1070
+  1_sic_bemf   1.00 |   4/  4 |    0.32     0.32 |           4.0        0.2 |     446 |    1071
+  1_sic_bemf   1.20 |   4/  4 |    0.32     0.32 |           3.4        0.2 |     326 |    1071
+  1_sic_bemf   1.40 |   4/  4 |    0.32     0.32 |           4.5        0.2 |     516 |    1081
+  2_sic_bemf  -0.60 |   4/  4 |    0.32     0.32 |           6.7        0.3 |     146 |    1070
+  2_sic_bemf  -0.30 |   4/  4 |    0.50     0.51 |           4.5        0.4 |     202 |    1070
+  2_sic_bemf  -0.10 |   4/  4 |    0.57     0.57 |           2.5        0.3 |     293 |    1071
+  2_sic_bemf  -0.05 |   4/  4 |    0.67     0.79 |           2.1        0.2 |     245 |    1070
+  2_sic_bemf  -0.03 |   4/  4 |    0.77     1.20 |           2.2        0.3 |     243 |    1070
+  2_sic_bemf   0.00 |   4/  4 |    0.83     0.85 |           2.5        0.3 |     248 |    1070
+  2_sic_bemf   0.03 |   4/  4 |    0.76     1.20 |           2.4        0.2 |     250 |    1070
+  2_sic_bemf   0.05 |   4/  4 |    0.65     0.78 |           2.1        0.1 |     249 |    1070
+  2_sic_bemf   0.10 |   4/  4 |    0.57     0.58 |           2.2        0.2 |     259 |    1071
+  2_sic_bemf   0.20 |   4/  4 |    0.54     0.81 |           1.9        0.1 |     287 |    1071
+  2_sic_bemf   0.50 |   4/  4 |    0.33     0.33 |           4.3        0.3 |     328 |    1070
+  2_sic_bemf   1.00 |   4/  4 |    0.32     0.32 |           4.1        0.2 |     435 |    1071
+  2_sic_bemf   1.20 |   4/  4 |    0.32     0.32 |           2.8        0.2 |     322 |    1071
+  2_sic_bemf   1.40 |   4/  4 |    0.32     0.32 |           3.3        0.2 |     543 |    1071
+  all arrive                                                                           616 of 616  OK
+  at the first attempt                                                                   OK
+  largest error of the angle after the closing of the loop [deg]                       10.9  OK
+low: with the injection near zero speed, from rest; the injection is on below 3.3 r/min
+  drive      reference and wind                   |    speed   torque | angle error [deg] | speed error |    peak
+                                                  |  [r/min]    [kNm] |  largest   at end |     [r/min] |     [A]
+  1          from 4.5 to -4.5 r/min               |   -4.526      -17 |      3.6      0.4 |        0.15 |     243
+  1          zero, wind 15 r/min (rated torque)   |    0.001     -183 |      4.1      4.1 |        0.43 |     577
+  1          zero, wind -15 r/min                 |    0.000      183 |      3.7      3.6 |        0.14 |     577
+  1          0.75 r/min, wind -12 r/min           |    0.752      119 |      3.7      3.7 |        0.14 |     493
+  1          0.75 r/min, wind 15 r/min            |    0.750     -182 |      4.1      2.8 |        0.43 |     557
+  1          2.25 r/min, wind 15 r/min            |    2.250     -178 |      2.9      1.9 |        0.43 |     455
+  1          2.25 r/min, wind -12 r/min           |    2.254      123 |      3.6      2.0 |        0.14 |     508
+  2          from 4.5 to -4.5 r/min               |   -4.525      -17 |      3.1      0.4 |        0.13 |     245
+  2          zero, wind 15 r/min (rated torque)   |    0.002     -183 |      3.6      3.5 |        0.56 |     576
+  2          zero, wind -15 r/min                 |   -0.002      183 |      3.3      3.1 |        0.15 |     577
+  2          0.75 r/min, wind -12 r/min           |    0.751      119 |      3.4      3.1 |        0.13 |     458
+  2          0.75 r/min, wind 15 r/min            |    0.751     -182 |      3.5      3.3 |        0.56 |     546
+  2          2.25 r/min, wind 15 r/min            |    2.252     -179 |      2.5      2.1 |        0.56 |     431
+  2          2.25 r/min, wind -12 r/min           |    2.251      123 |      3.4      2.2 |        0.14 |     469
+  1_sic      from 4.5 to -4.5 r/min               |   -4.526      -17 |      2.6      0.4 |        0.14 |     241
+  1_sic      zero, wind 15 r/min (rated torque)   |    0.001     -183 |      2.9      2.3 |        0.46 |     576
+  1_sic      zero, wind -15 r/min                 |    0.001      183 |      2.7      2.1 |        0.17 |     575
+  1_sic      0.75 r/min, wind -12 r/min           |    0.752      119 |      2.6      2.0 |        0.12 |     491
+  1_sic      0.75 r/min, wind 15 r/min            |    0.751     -182 |      2.6      2.3 |        0.46 |     553
+  1_sic      2.25 r/min, wind 15 r/min            |    2.251     -178 |      1.8      1.3 |        0.46 |     454
+  1_sic      2.25 r/min, wind -12 r/min           |    2.254      122 |      2.3      1.2 |        0.13 |     503
+  2_sic      from 4.5 to -4.5 r/min               |   -4.525      -17 |      2.2      0.3 |        0.13 |     244
+  2_sic      zero, wind 15 r/min (rated torque)   |    0.001     -183 |      2.5      1.7 |        0.57 |     576
+  2_sic      zero, wind -15 r/min                 |   -0.001      183 |      2.7      2.3 |        0.17 |     576
+  2_sic      0.75 r/min, wind -12 r/min           |    0.751      119 |      2.5      2.0 |        0.12 |     460
+  2_sic      0.75 r/min, wind 15 r/min            |    0.750     -182 |      2.3      2.3 |        0.57 |     544
+  2_sic      2.25 r/min, wind 15 r/min            |    2.252     -178 |      1.7      1.2 |        0.57 |     425
+  2_sic      2.25 r/min, wind -12 r/min           |    2.251      123 |      2.0      1.0 |        0.13 |     461
+  1_bemf     from 4.5 to -4.5 r/min               |   -4.526      -17 |      3.5      0.7 |        0.20 |     237
+  1_bemf     zero, wind 15 r/min (rated torque)   |    0.001     -183 |      4.0      4.0 |        0.46 |     578
+  1_bemf     zero, wind -15 r/min                 |   -0.001      184 |      4.7      3.8 |        0.24 |     578
+  1_bemf     0.75 r/min, wind -12 r/min           |    0.751      119 |      3.7      3.5 |        0.19 |     492
+  1_bemf     0.75 r/min, wind 15 r/min            |    0.750     -182 |      4.1      3.1 |        0.46 |     568
+  1_bemf     2.25 r/min, wind 15 r/min            |    2.252     -178 |      3.5      3.4 |        0.46 |     459
+  1_bemf     2.25 r/min, wind -12 r/min           |    2.254      123 |      3.7      3.0 |        0.20 |     508
+  2_bemf     from 4.5 to -4.5 r/min               |   -4.524      -17 |      3.2      0.6 |        0.18 |     238
+  2_bemf     zero, wind 15 r/min (rated torque)   |    0.002     -183 |      3.6      3.3 |        0.46 |     577
+  2_bemf     zero, wind -15 r/min                 |   -0.002      183 |      4.2      3.5 |        0.24 |     576
+  2_bemf     0.75 r/min, wind -12 r/min           |    0.750      119 |      3.4      3.1 |        0.17 |     464
+  2_bemf     0.75 r/min, wind 15 r/min            |    0.750     -182 |      3.6      3.2 |        0.46 |     572
+  2_bemf     2.25 r/min, wind 15 r/min            |    2.252     -179 |      3.8      3.0 |        0.46 |     428
+  2_bemf     2.25 r/min, wind -12 r/min           |    2.254      123 |      3.4      2.3 |        0.18 |     465
+  1_sic_bemf from 4.5 to -4.5 r/min               |   -4.526      -17 |      2.8      0.9 |        0.18 |     238
+  1_sic_bemf zero, wind 15 r/min (rated torque)   |   -0.000     -183 |      2.7      1.9 |        0.56 |     576
+  1_sic_bemf zero, wind -15 r/min                 |   -0.000      183 |      2.7      2.4 |        0.25 |     577
+  1_sic_bemf 0.75 r/min, wind -12 r/min           |    0.751      119 |      3.0      2.1 |        0.17 |     494
+  1_sic_bemf 0.75 r/min, wind 15 r/min            |    0.750     -182 |      2.9      2.2 |        0.56 |     551
+  1_sic_bemf 2.25 r/min, wind 15 r/min            |    2.250     -178 |      2.9      2.9 |        0.56 |     455
+  1_sic_bemf 2.25 r/min, wind -12 r/min           |    2.252      123 |      2.2      1.9 |        0.18 |     501
+  2_sic_bemf from 4.5 to -4.5 r/min               |   -4.525      -17 |      2.4      0.8 |        0.18 |     238
+  2_sic_bemf zero, wind 15 r/min (rated torque)   |    0.001     -183 |      2.4      1.6 |        0.50 |     576
+  2_sic_bemf zero, wind -15 r/min                 |   -0.002      183 |      2.5      2.1 |        0.26 |     576
+  2_sic_bemf 0.75 r/min, wind -12 r/min           |    0.749      119 |      2.4      2.4 |        0.17 |     460
+  2_sic_bemf 0.75 r/min, wind 15 r/min            |    0.749     -182 |      2.1      2.1 |        0.50 |     559
+  2_sic_bemf 2.25 r/min, wind 15 r/min            |    2.251     -178 |      2.2      2.0 |        0.50 |     424
+  2_sic_bemf 2.25 r/min, wind -12 r/min           |    2.252      123 |      2.7      1.3 |        0.17 |     462
+  speed at the end, never lost                                                           OK
+  largest error of the angle [deg]                                                     4.7  OK
+inject: frequency of the injected voltage, 8 starts from rest for each; the model uses 500 Hz
+  drive      frequency [Hz] |  good | loop closed [s] | largest angle error [deg]
+                            |       |    from      to |       median       of all
+  1                     500 | 8 / 8 |    0.84    0.88 |          3.5          5.3
+  1                    1000 | 8 / 8 |    0.89    0.95 |          6.4          7.3
+  2                     500 | 8 / 8 |    0.83    0.87 |          3.2          4.4
+  2                    1000 | 8 / 8 |    0.88    0.92 |          5.8          6.9
+  1_sic                 500 | 8 / 8 |    0.83    0.86 |          2.2          2.5
+  1_sic                1000 | 8 / 8 |    0.86    0.90 |          4.6          5.9
+  2_sic                 500 | 8 / 8 |    0.83    0.86 |          2.0          2.2
+  2_sic                1000 | 8 / 8 |    0.85    0.88 |          4.0          5.4
+  1_bemf                500 | 8 / 8 |    0.85    0.88 |          3.7          5.8
+  1_bemf               1000 | 8 / 8 |    0.89    0.95 |          6.9          7.4
+  2_bemf                500 | 8 / 8 |    0.84    0.87 |          3.2          4.3
+  2_bemf               1000 | 8 / 8 |    0.88    0.93 |          6.3          7.5
+  1_sic_bemf            500 | 8 / 8 |    0.84    0.85 |          2.3          2.6
+  1_sic_bemf           1000 | 8 / 8 |    0.86    0.89 |          4.7          6.3
+  2_sic_bemf            500 | 8 / 8 |    0.83    0.84 |          1.9          2.2
+  2_sic_bemf           1000 | 8 / 8 |    0.85    0.88 |          4.2          5.4
+  all arrive, largest error of the angle [deg]                                         7.5  OK
+saliency: version 1 with the injection, the real Ld and Lq are closer than the control believes (Ld/Lq = 0.74). Start from rest,
+  then 0.75 r/min with the rated torque, 8 positions of the rotor
+  drive       real Ld  real Lq    Ld/Lq |  good | largest angle error [deg]
+  1             100 %    100 %     0.74 | 8 / 8 |                      3.9
+  1, Ld/Lq 0.74: all good                                                                OK
+  1             100 %     87 %     0.85 | 8 / 8 |                      6.3
+  1, Ld/Lq 0.85: all good                                                                OK
+  1             110 %     95 %     0.86 | 8 / 8 |                      7.0
+  1, Ld/Lq 0.86: all good                                                                OK
+  1             110 %     88 %     0.92 | 8 / 8 |                     10.3
+  1             110 %     85 %     0.96 | 8 / 8 |                     17.7
+  1             110 %     82 %     0.99 | 0 / 8 |                    179.3
+  1_sic         100 %    100 %     0.74 | 8 / 8 |                      3.4
+  1_sic, Ld/Lq 0.74: all good                                                            OK
+  1_sic         100 %     87 %     0.85 | 8 / 8 |                      5.2
+  1_sic, Ld/Lq 0.85: all good                                                            OK
+  1_sic         110 %     95 %     0.86 | 8 / 8 |                      5.2
+  1_sic, Ld/Lq 0.86: all good                                                            OK
+  1_sic         110 %     88 %     0.92 | 8 / 8 |                      7.2
+  1_sic         110 %     85 %     0.96 | 8 / 8 |                     14.1
+  1_sic         110 %     82 %     0.99 | 1 / 8 |                     66.2
+  1_bemf        100 %    100 %     0.74 | 8 / 8 |                      4.3
+  1_bemf, Ld/Lq 0.74: all good                                                           OK
+  1_bemf        100 %     87 %     0.85 | 8 / 8 |                      6.3
+  1_bemf, Ld/Lq 0.85: all good                                                           OK
+  1_bemf        110 %     95 %     0.86 | 8 / 8 |                      6.9
+  1_bemf, Ld/Lq 0.86: all good                                                           OK
+  1_bemf        110 %     88 %     0.92 | 8 / 8 |                     10.7
+  1_bemf        110 %     85 %     0.96 | 8 / 8 |                     15.0
+  1_bemf        110 %     82 %     0.99 | 0 / 8 |                    179.9
+  1_sic_bemf    100 %    100 %     0.74 | 8 / 8 |                      3.6
+  1_sic_bemf, Ld/Lq 0.74: all good                                                       OK
+  1_sic_bemf    100 %     87 %     0.85 | 8 / 8 |                      5.1
+  1_sic_bemf, Ld/Lq 0.85: all good                                                       OK
+  1_sic_bemf    110 %     95 %     0.86 | 8 / 8 |                      5.4
+  1_sic_bemf, Ld/Lq 0.86: all good                                                       OK
+  1_sic_bemf    110 %     88 %     0.92 | 8 / 8 |                      6.7
+  1_sic_bemf    110 %     85 %     0.96 | 8 / 8 |                     12.3
+  1_sic_bemf    110 %     82 %     0.99 | 0 / 8 |                    180.0
+speed: steady error in % of the real speed, rated torque: of the state w_hat of psm_obsv alone and, in brackets, of the speed
+  that the control uses, w_hat + x0. bemf_obsv_ipm has only one speed
+  drive      believed       | 15 r/min, motor |   15, generator |     3.75, motor | 3.75, generator
+  1          right values   |   0.10 (-0.006) |  -0.16 ( 0.006) |  -0.03 (-0.003) |  -1.18 ( 0.020)
+  1          rs +30 %       |   0.04 (-0.006) |  -0.04 ( 0.006) |  -1.49 (-0.002) |   0.21 ( 0.013)
+  1          rs -30 %       |   0.16 (-0.005) |  -0.28 ( 0.005) |   1.38 (-0.000) |  -2.60 ( 0.021)
+  1          ld +20 %       |   0.15 (-0.007) |  -0.12 ( 0.006) |   0.04 (-0.016) |  -1.11 ( 0.023)
+  1          ld -20 %       |   0.04 (-0.006) |  -0.27 ( 0.006) |  -0.29 (-0.019) |  -1.40 ( 0.015)
+  1          lq +20 %       |   0.02 (-0.006) |  -0.30 ( 0.006) |  -0.33 (-0.015) |  -1.41 ( 0.023)
+  1          lq -20 %       |   0.17 (-0.006) |  -0.10 ( 0.006) |   0.13 (-0.009) |  -1.06 ( 0.014)
+  1          psi_m +10 %    |   0.10 (-0.006) |  -0.16 ( 0.006) |  -2.31 (-0.013) |  -2.70 ( 0.025)
+  1          psi_m -10 %    |   0.23 (-0.006) |   0.45 ( 0.006) |   2.56 (-0.007) |   1.46 ( 0.009)
+  1          rs -50 %       |   0.20 (-0.006) |  -0.36 ( 0.006) |   2.29 (-0.001) |  -3.54 ( 0.022)
+  1          dead time 0    |   0.25 (-0.006) |  -0.48 ( 0.006) |   3.41 (-0.007) |  -4.90 ( 0.026)
+  2          right values   |  -0.01 (-0.005) |  -0.19 ( 0.005) |  -0.05 (-0.024) |  -0.95 ( 0.020)
+  2          rs +30 %       |  -0.01 (-0.005) |  -0.05 ( 0.005) |  -1.20 (-0.026) |   0.16 ( 0.019)
+  2          rs -30 %       |  -0.01 (-0.006) |  -0.33 ( 0.006) |   1.06 (-0.015) |  -2.05 ( 0.028)
+  2          ld +20 %       |   0.02 (-0.005) |  -0.02 ( 0.005) |   0.33 (-0.021) |  -0.65 ( 0.012)
+  2          ld -20 %       |  -0.01 (-0.005) |  -0.39 ( 0.005) |  -0.45 (-0.025) |  -1.30 ( 0.017)
+  2          lq +20 %       |   0.04 (-0.005) |  -0.69 ( 0.005) |  -1.01 (-0.026) |  -1.76 ( 0.028)
+  2          lq -20 %       |   0.10 (-0.006) |   0.18 ( 0.005) |   0.83 (-0.015) |  -0.19 ( 0.015)
+  2          psi_m +10 %    |  -0.01 (-0.005) |  -0.21 ( 0.005) |  -1.91 (-0.025) |  -2.37 ( 0.024)
+  2          psi_m -10 %    |  -0.01 (-0.005) |   0.52 ( 0.006) |   1.96 (-0.009) |   1.19 ( 0.011)
+  2          rs -50 %       |  -0.01 (-0.006) |  -0.42 ( 0.005) |   1.76 (-0.016) |  -2.79 ( 0.025)
+  2          dead time 0    |  -0.00 (-0.005) |  -0.59 ( 0.005) |   2.82 (-0.017) |  -4.01 ( 0.023)
+  1_bemf     right values   |  -0.01 (-0.006) |   0.01 ( 0.009) |  -0.02 (-0.016) |   0.02 ( 0.020)
+  1_bemf     rs +30 %       |  -0.01 (-0.006) |   0.01 ( 0.010) |  -0.01 (-0.014) |   0.01 ( 0.015)
+  1_bemf     rs -30 %       |  -0.01 (-0.005) |   0.01 ( 0.010) |  -0.02 (-0.019) |   0.02 ( 0.023)
+  1_bemf     ld +20 %       |  -0.01 (-0.005) |   0.01 ( 0.011) |  -0.01 (-0.011) |   0.02 ( 0.019)
+  1_bemf     ld -20 %       |  -0.01 (-0.006) |   0.01 ( 0.009) |  -0.01 (-0.006) |   0.02 ( 0.021)
+  1_bemf     lq +20 %       |  -0.01 (-0.005) |   0.01 ( 0.009) |  -0.02 (-0.015) |   0.02 ( 0.019)
+  1_bemf     lq -20 %       |  -0.01 (-0.005) |   0.01 ( 0.009) |  -0.03 (-0.034) |   0.03 ( 0.026)
+  1_bemf     psi_m +10 %    |  -0.01 (-0.006) |   0.01 ( 0.010) |  -0.01 (-0.006) |   0.02 ( 0.019)
+  1_bemf     psi_m -10 %    |  -0.01 (-0.005) |   0.01 ( 0.010) |  -0.01 (-0.006) |   0.02 ( 0.020)
+  1_bemf     rs -50 %       |  -0.01 (-0.006) |   0.01 ( 0.010) |  -0.02 (-0.020) |   0.02 ( 0.016)
+  1_bemf     dead time 0    |  -0.01 (-0.005) |   0.01 ( 0.010) |  -0.02 (-0.024) |   0.02 ( 0.022)
+  2_bemf     right values   |  -0.00 (-0.004) |   0.01 ( 0.009) |  -0.01 (-0.011) |   0.03 ( 0.034)
+  2_bemf     rs +30 %       |  -0.00 (-0.004) |   0.01 ( 0.009) |  -0.01 (-0.010) |   0.04 ( 0.036)
+  2_bemf     rs -30 %       |  -0.00 (-0.004) |   0.01 ( 0.009) |  -0.02 (-0.015) |   0.03 ( 0.032)
+  2_bemf     ld +20 %       |  -0.00 (-0.004) |   0.01 ( 0.009) |  -0.01 (-0.012) |   0.03 ( 0.030)
+  2_bemf     ld -20 %       |  -0.00 (-0.004) |   0.01 ( 0.009) |  -0.00 (-0.001) |   0.04 ( 0.042)
+  2_bemf     lq +20 %       |  -0.00 (-0.004) |   0.01 ( 0.010) |  -0.02 (-0.018) |   0.04 ( 0.040)
+  2_bemf     lq -20 %       |  -0.00 (-0.005) |   0.01 ( 0.009) |  -0.02 (-0.021) |   0.04 ( 0.038)
+  2_bemf     psi_m +10 %    |  -0.00 (-0.004) |   0.01 ( 0.009) |  -0.01 (-0.013) |   0.03 ( 0.034)
+  2_bemf     psi_m -10 %    |  -0.00 (-0.004) |   0.01 ( 0.009) |  -0.01 (-0.015) |   0.05 ( 0.049)
+  2_bemf     rs -50 %       |  -0.00 (-0.004) |   0.01 ( 0.009) |  -0.01 (-0.015) |   0.04 ( 0.036)
+  2_bemf     dead time 0    |  -0.00 (-0.004) |   0.01 ( 0.008) |  -0.03 (-0.028) |   0.05 ( 0.048)
+  speed that the control uses: largest error [%]                                       0.049  OK
+  other gains of the observer: version 1, generator at 15 r/min, the control believes half of the resistance
+   w_chi [rad/s] |     k_psi = 0.2 |     k_psi = 0.4 |     k_psi = 0.7 |     k_psi = 1.0
+              30 |  -0.36 ( 0.006) |  -0.71 ( 0.006) |  -1.20 ( 0.005) |  -1.66 ( 0.006)
+              60 |  -0.64 ( 0.006) |  -1.24 ( 0.006) |  -2.10 ( 0.005) |  -2.97 ( 0.005)
+             120 |  -1.19 ( 0.006) |  -2.33 ( 0.005) |  -4.04 (-0.003) |      not stable
+  speed that the control uses: largest error [%], where the loop is stable             0.006  OK
+lost: the source disappears while the machine is a generator: largest voltage of the DC link [V], without brake chopper
+  drive      torque     |   0.2   0.4   0.5   0.6   0.7   0.8   0.9   1.0
+  1          15.0 r/min |  1202  1209  1221  1239  1261  1283 fault fault
+  1           9.0 r/min |  1202  1202  1202  1204  1214  1227  1242  1259
+  1           4.5 r/min |  1202  1202  1202  1202  1202  1206  1218  1231
+  2          15.0 r/min |  1202  1234  1257  1285 fault fault fault fault
+  2           9.0 r/min |  1202  1207  1219  1235  1254  1275  1298 fault
+  2           4.5 r/min |  1200  1202  1206  1216  1230  1244  1260  1279
+  1_sic      15.0 r/min |  1202  1208  1220  1238  1260  1284 fault fault
+  1_sic       9.0 r/min |  1202  1202  1202  1203  1213  1226  1240  1258
+  1_sic       4.5 r/min |  1200  1201  1202  1201  1202  1205  1216  1230
+  2_sic      15.0 r/min |  1202  1233  1257  1286 fault fault fault fault
+  2_sic       9.0 r/min |  1201  1206  1218  1234  1253  1274  1296 fault
+  2_sic       4.5 r/min |  1200  1201  1205  1216  1229  1243  1259  1278
+  1_bemf     15.0 r/min |  1202  1208  1222  1239  1261  1283 fault fault
+  1_bemf      9.0 r/min |  1202  1202  1202  1204  1214  1227  1242  1260
+  1_bemf      4.5 r/min |  1200  1202  1201  1200  1201  1206  1217  1231
+  2_bemf     15.0 r/min |  1202  1233  1258  1287 fault fault fault fault
+  2_bemf      9.0 r/min |  1201  1207  1219  1236  1253  1275  1298 fault
+  2_bemf      4.5 r/min |  1200  1202  1206  1216  1230  1245  1262  1279
+  1_sic_bemf 15.0 r/min |  1203  1208  1221  1239  1260  1283 fault fault
+  1_sic_bemf  9.0 r/min |  1202  1202  1202  1203  1213  1225  1240  1258
+  1_sic_bemf  4.5 r/min |  1200  1202  1201  1200  1201  1205  1216  1230
+  2_sic_bemf 15.0 r/min |  1202  1232  1257  1286 fault fault fault fault
+  2_sic_bemf  9.0 r/min |  1201  1206  1218  1235  1254  1272  1297 fault
+  2_sic_bemf  4.5 r/min |  1200  1201  1205  1215  1229  1244  1261  1278
+  no fault up to half of the rated torque                                                OK
+listen: speed and flux of the rotor before the start with psm_obsv, 12 runs for each speed, circuit as in the part random
+  before the imposed current, version 1
+   start | speed at the end |     error of the speed |         quality |  turning |      flux/true | time [s]
+   -1.00 |  -0.935   -0.935 |    -0.0273     -0.0265 |    1.00    1.00 |   12/ 12 |  0.894   0.991 | 0.27
+   -0.50 |  -0.482   -0.482 |    -0.0093     -0.0074 |    1.00    1.00 |   12/ 12 |  0.901   1.010 | 0.28
+   -0.20 |  -0.193   -0.193 |    -0.0049     -0.0029 |    1.00    1.00 |   12/ 12 |                | 0.69
+   -0.10 |  -0.095   -0.095 |    -0.0032     -0.0011 |    0.99    0.99 |   12/ 12 |                | 1.38
+   -0.05 |  -0.047   -0.047 |    -0.0026      0.0029 |    0.96    0.99 |   12/ 12 |                | 1.59
+   -0.02 |  -0.018   -0.017 |        nan         nan |    0.71    0.88 |    0/ 12 |                | 1.59
+    0.00 |  -0.000    0.000 |        nan         nan |    0.00    0.11 |    0/ 12 |                | 1.59
+    0.02 |   0.017    0.018 |        nan         nan |    0.66    0.82 |    0/ 12 |                | 1.59
+    0.05 |   0.047    0.047 |    -0.0009      0.0045 |    0.97    0.99 |   12/ 12 |                | 1.59
+    0.10 |   0.095    0.095 |     0.0011      0.0041 |    0.99    0.99 |   12/ 12 |                | 1.38
+    0.20 |   0.193    0.193 |     0.0027      0.0047 |    1.00    1.00 |   12/ 12 |                | 0.69
+    0.50 |   0.482    0.482 |     0.0075      0.0090 |    1.00    1.00 |   12/ 12 |  0.909   1.004 | 0.28
+    1.00 |   0.935    0.935 |     0.0267      0.0275 |    1.00    1.00 |   12/ 12 |  0.882   0.977 | 0.27
+    1.20 |   1.107    1.107 |     0.0378      0.0383 |    1.00    1.00 |   12/ 12 |  0.902   0.987 | 0.27
+  from 0.05 pu on: seen, with the right speed (the mean of the time: the rotor slows down)   OK
+  a rotor at rest is never taken as turning                                              OK
+  before the injection, the two versions, IGBT and SiC: a slow rotor is left to the injection after 0.3 s
+   start | speed at the end |     error of the speed |         quality |  turning |      flux/true | time [s]
+   -1.00 |  -0.935   -0.935 |    -0.0285     -0.0266 |    1.00    1.00 |   12/ 12 |  0.892   0.991 | 0.27
+   -0.50 |  -0.482   -0.482 |    -0.0106     -0.0074 |    1.00    1.00 |   12/ 12 |  0.890   1.010 | 0.28
+   -0.20 |  -0.197   -0.193 |    -0.0044     -0.0033 |    0.00    0.00 |    5/ 12 |                | 0.69
+   -0.10 |  -0.099   -0.099 |        nan         nan |    0.00    0.00 |    0/ 12 |                | 0.27
+   -0.05 |  -0.050   -0.049 |        nan         nan |    0.00    0.00 |    0/ 12 |                | 0.27
+   -0.02 |  -0.020   -0.019 |        nan         nan |    0.00    0.00 |    0/ 12 |                | 0.27
+    0.00 |  -0.000    0.000 |        nan         nan |    0.00    0.00 |    0/ 12 |                | 0.27
+    0.02 |   0.019    0.020 |        nan         nan |    0.00    0.00 |    0/ 12 |                | 0.27
+    0.05 |   0.049    0.050 |        nan         nan |    0.00    0.00 |    0/ 12 |                | 0.27
+    0.10 |   0.099    0.099 |        nan         nan |    0.00    0.00 |    0/ 12 |                | 0.27
+    0.20 |   0.193    0.196 |     0.0034      0.0039 |    0.00    0.00 |    5/ 12 |                | 0.68
+    0.50 |   0.482    0.482 |     0.0072      0.0112 |    1.00    1.00 |   12/ 12 |  0.913   1.006 | 0.28
+    1.00 |   0.935    0.935 |     0.0266      0.0285 |    1.00    1.00 |   12/ 12 |  0.881   0.977 | 0.27
+    1.20 |   1.107    1.107 |     0.0372      0.0385 |    1.00    1.00 |   12/ 12 |  0.902   0.986 | 0.27
+  from 0.50 pu on: seen, with the right speed (the mean of the time: the rotor slows down)   OK
+  up to 0.1 pu: left to the injection in time, in between either way                     OK
+data: the control believes values of the machine that are wrong; error of the angle in degrees after 6 s, without wind and with
+  the wind that gives the rated torque to the generator; in brackets the error of the speed in r/min
+  drive      believed       |  15 r/min, motor |    15, generator |     4.5, no load |   4.5, generator |  0, rated torque
+  1          right values   |     0.3 (-0.004) |    -0.2 ( 0.004) |     0.1 (-0.000) |    -0.8 ( 0.004) |     0.3 ( 0.039)
+  1          rs +30 %       |     0.0 (-0.004) |    -0.2 ( 0.004) |    -0.0 (-0.000) |    -0.3 ( 0.004) |     0.0 ( 0.037)
+  1          rs -30 %       |     0.5 (-0.004) |    -0.3 ( 0.004) |     0.2 (-0.000) |    -1.3 ( 0.004) |     0.1 ( 0.040)
+  1          ld +20 %       |     0.3 (-0.004) |    -0.2 ( 0.004) |     0.1 (-0.000) |    -0.7 ( 0.004) |    -0.2 ( 0.040)
+  1          ld -20 %       |     0.1 (-0.004) |    -0.4 ( 0.004) |     0.1 (-0.000) |    -1.1 ( 0.004) |     0.2 ( 0.039)
+  1          lq +20 %       |    -4.7 (-0.004) |     4.4 ( 0.004) |    -0.5 (-0.000) |     3.7 ( 0.005) |     0.2 ( 0.039)
+  1          lq -20 %       |     5.2 (-0.004) |    -5.0 ( 0.004) |     0.6 (-0.000) |    -5.6 ( 0.004) |    -0.2 ( 0.040)
+  1          psi_m +10 %    |     0.3 (-0.004) |    -0.2 ( 0.004) |     0.1 (-0.000) |    -1.7 ( 0.004) |     0.1 ( 0.040)
+  1          psi_m -10 %    |     0.6 (-0.004) |     0.6 ( 0.004) |     0.9 (-0.000) |     1.0 ( 0.003) |    -0.2 ( 0.035)
+  2          right values   |     0.2 (-0.004) |    -0.2 ( 0.004) |    -0.2 (-0.001) |    -0.8 ( 0.004) |    -0.3 (-0.001)
+  2          rs +30 %       |    -0.2 (-0.004) |    -0.3 ( 0.004) |    -0.3 (-0.000) |    -0.7 ( 0.004) |    -0.2 (-0.001)
+  2          rs -30 %       |     0.6 (-0.004) |    -0.1 ( 0.004) |    -0.1 (-0.000) |    -0.8 ( 0.005) |    -0.1 (-0.001)
+  2          ld +20 %       |     0.4 (-0.004) |    -0.0 ( 0.004) |    -0.2 (-0.000) |    -0.5 ( 0.004) |    -0.1 (-0.001)
+  2          ld -20 %       |    -0.0 (-0.004) |    -0.4 ( 0.004) |    -0.2 (-0.000) |    -1.2 ( 0.004) |    -0.3 (-0.000)
+  2          lq +20 %       |    -7.1 (-0.003) |     6.0 ( 0.004) |    -1.1 (-0.001) |     5.1 ( 0.004) |     0.1 (-0.002)
+  2          lq -20 %       |     7.5 (-0.004) |    -6.7 ( 0.004) |     0.7 (-0.001) |    -7.1 ( 0.003) |     0.0 (-0.001)
+  2          psi_m +10 %    |     0.2 (-0.004) |    -0.2 ( 0.004) |    -0.2 (-0.000) |    -1.7 ( 0.004) |    -0.1 (-0.001)
+  2          psi_m -10 %    |     0.5 (-0.004) |     0.6 ( 0.004) |     0.9 (-0.000) |     1.0 ( 0.003) |    -0.3 (-0.001)
+  1_bemf     right values   |    -0.0 (-0.005) |    -0.0 ( 0.006) |    -0.0 (-0.001) |    -0.1 ( 0.004) |     0.3 ( 0.060)
+  1_bemf     rs +30 %       |    -0.1 (-0.005) |    -0.1 ( 0.006) |    -0.0 (-0.001) |    -0.3 ( 0.005) |     0.3 ( 0.060)
+  1_bemf     rs -30 %       |     0.1 (-0.005) |     0.0 ( 0.006) |    -0.0 (-0.001) |     0.0 ( 0.005) |     0.3 ( 0.060)
+  1_bemf     ld +20 %       |    -0.0 (-0.005) |    -0.0 ( 0.006) |    -0.0 (-0.001) |    -0.1 ( 0.005) |    -0.2 ( 0.062)
+  1_bemf     ld -20 %       |    -0.0 (-0.005) |    -0.1 ( 0.006) |    -0.0 (-0.001) |    -0.1 ( 0.005) |     0.3 ( 0.061)
+  1_bemf     lq +20 %       |    -4.9 (-0.005) |     4.7 ( 0.006) |    -0.5 (-0.001) |     4.7 ( 0.004) |     0.3 ( 0.059)
+  1_bemf     lq -20 %       |     4.9 (-0.005) |    -4.9 ( 0.006) |     0.5 (-0.001) |    -5.0 ( 0.005) |    -0.1 ( 0.062)
+  1_bemf     psi_m +10 %    |    -0.0 (-0.005) |    -0.0 ( 0.006) |    -0.0 (-0.001) |    -0.3 ( 0.005) |     0.4 ( 0.060)
+  1_bemf     psi_m -10 %    |    -0.0 (-0.005) |    -0.1 ( 0.006) |    -0.1 (-0.001) |    -0.0 ( 0.005) |     0.3 ( 0.060)
+  2_bemf     right values   |    -0.2 (-0.004) |    -0.1 ( 0.005) |    -0.0 (-0.001) |    -0.1 ( 0.005) |    -0.3 (-0.002)
+  2_bemf     rs +30 %       |    -0.4 (-0.004) |    -0.4 ( 0.005) |    -0.1 (-0.001) |    -0.7 ( 0.005) |    -0.2 (-0.002)
+  2_bemf     rs -30 %       |     0.1 (-0.004) |     0.1 ( 0.005) |    -0.0 (-0.001) |     0.5 ( 0.005) |    -0.3 (-0.002)
+  2_bemf     ld +20 %       |    -0.2 (-0.004) |    -0.1 ( 0.005) |    -0.1 (-0.001) |    -0.1 ( 0.005) |    -0.1 (-0.002)
+  2_bemf     ld -20 %       |    -0.2 (-0.004) |    -0.1 ( 0.005) |    -0.0 (-0.001) |    -0.1 ( 0.005) |    -0.3 (-0.002)
+  2_bemf     lq +20 %       |    -7.0 (-0.004) |     6.6 ( 0.006) |    -0.9 (-0.002) |     6.5 ( 0.005) |     0.1 (-0.002)
+  2_bemf     lq -20 %       |     6.8 (-0.004) |    -7.0 ( 0.005) |     0.8 (-0.001) |    -7.0 ( 0.005) |    -0.0 (-0.003)
+  2_bemf     psi_m +10 %    |    -0.2 (-0.004) |    -0.1 ( 0.005) |    -0.0 (-0.001) |    -0.3 ( 0.005) |    -0.2 (-0.003)
+  2_bemf     psi_m -10 %    |    -0.2 (-0.004) |    -0.2 ( 0.005) |    -0.1 (-0.001) |    -0.1 ( 0.005) |    -0.3 (-0.002)
+  1_imposed  ld = lq        |     0.3 (-0.004) |    -0.2 ( 0.004) |     0.1 ( 0.000) |    -0.7 ( 0.004) |                -
+  closed loop all the time                                                               OK
+  largest error of the angle [deg]                                                     7.5  OK
+idle: no torque, speeds without injection: what the noise of the sensors and the dead time do, largest values in 1.5 s
+  drive        speed |  good | angle error [deg] | current [A] |   ripple of n_hat [r/min]
+  1             15.0 |   yes |               0.3 |         3.1 |                     0.007
+  1              7.5 |   yes |               0.7 |         3.3 |                     0.012
+  1              4.5 |   yes |               2.2 |         7.2 |                     0.024
+  2             15.0 |   yes |               0.5 |         5.4 |                     0.017
+  2              7.5 |   yes |               0.8 |         5.1 |                     0.016
+  2              4.5 |   yes |               2.3 |         6.2 |                     0.023
+  1_imposed     15.0 |   yes |               0.3 |         3.1 |                     0.007
+  1_imposed      7.5 |   yes |               0.7 |         3.3 |                     0.012
+  1_imposed      4.5 |   yes |               2.2 |         7.2 |                     0.024
+  1_sic         15.0 |   yes |               0.8 |         7.0 |                     0.020
+  1_sic          7.5 |   yes |               1.9 |         9.0 |                     0.029
+  1_sic          4.5 |   yes |               2.6 |        10.1 |                     0.036
+  2_sic         15.0 |   yes |               0.9 |         6.8 |                     0.023
+  2_sic          7.5 |   yes |               1.5 |         8.1 |                     0.027
+  2_sic          4.5 |   yes |               3.1 |         9.1 |                     0.032
+  1_bemf        15.0 |   yes |               1.8 |        11.3 |                     0.038
+  1_bemf         7.5 |   yes |               1.8 |        14.0 |                     0.047
+  1_bemf         4.5 |   yes |               3.0 |        24.3 |                     0.092
+  2_bemf        15.0 |   yes |               1.7 |         9.2 |                     0.032
+  2_bemf         7.5 |   yes |               1.7 |        10.5 |                     0.036
+  2_bemf         4.5 |   yes |               2.6 |        21.8 |                     0.082
+  1_sic_bemf    15.0 |   yes |               3.5 |        26.2 |                     0.093
+  1_sic_bemf     7.5 |   yes |               3.2 |        28.2 |                     0.102
+  1_sic_bemf     4.5 |   yes |               3.9 |        32.4 |                     0.122
+  2_sic_bemf    15.0 |   yes |               3.4 |        24.6 |                     0.090
+  2_sic_bemf     7.5 |   yes |               2.3 |        18.8 |                     0.069
+  2_sic_bemf     4.5 |   yes |               3.5 |        30.9 |                     0.118
+  holds the speed, angle error [deg]                                                   3.9  OK
+offset: the source is missing for 1 s (case dip) and there is hardly any current. Largest error of the angle in degrees: as in
+  the model, without offset of the current sensors, without dead time, with more feedback fb_p of the flux of bemf_obsv_ipm and with
+  the poles of its PLL four times lower
+  drive      | as in the model |       no offset |    no dead time |        fb_p 0.4 |        fb_p 0.6 | fb_p 0.4, PLL/4 | current, missing [A]
+  1          |             1.2 |             1.4 |             1.1 |                 |                 |                 |                  2.0
+  2          |             1.5 |             1.1 |             1.2 |                 |                 |                 |                  1.9
+  1_imposed  |             1.2 |             1.4 |             1.1 |                 |                 |                 |                  2.0
+  1_sic      |             2.2 |             1.7 |             1.2 |                 |                 |                 |                  1.6
+  2_sic      |             1.9 |             1.1 |             1.3 |                 |                 |                 |                  1.6
+  1_bemf     |             9.0 |             1.0 |             0.6 |             3.0 |             1.4 |             1.2 |                  6.7
+  2_bemf     |             8.7 |             1.3 |             0.6 |             5.4 |             2.9 |             2.6 |                  5.6
+  1_sic_bemf |             9.8 |             8.6 |             0.6 |             7.4 |             6.1 |             4.9 |                  6.8
+  2_sic_bemf |             9.7 |             8.9 |             0.5 |             8.1 |             6.5 |             4.2 |                  7.3
+  holds the speed, angle error [deg]                                                   9.8  OK
+warm: resistance 1.39 times larger and flux 10 % smaller (+100 K) from one sample to the next at 7.5 r/min, then a low speed
+  drive        speed    wind |  good |      real        error |  angle at end   largest
+  1              3.0     0.0 |   yes |     2.993        0.002 |           0.1       6.6
+  1              3.0    12.0 |   yes |     2.994        0.001 |           0.2      10.0
+  1              1.5     0.0 |   yes |     1.483       -0.004 |          -0.3       6.6
+  1              1.5    12.0 |   yes |     1.484       -0.002 |          -0.2      10.0
+  2              3.0     0.0 |   yes |     2.992        0.003 |           0.3       6.0
+  2              3.0    12.0 |   yes |     2.997        0.001 |           0.6      10.4
+  2              1.5     0.0 |   yes |     1.484       -0.002 |          -0.2       6.0
+  2              1.5    12.0 |   yes |     1.486       -0.001 |          -0.1      10.4
+  1_imposed      3.0     0.0 |   yes |     2.993       -0.001 |          -0.4       6.6
+  1_imposed      3.0    12.0 |   yes |     2.993       -0.001 |           0.2      10.0
+  1_imposed      1.5     0.0 |   yes |     1.484        0.002 |           0.2      20.2
+  1_imposed      1.5    12.0 |   yes |     1.479        0.001 |           0.5      10.0
+  1_sic          3.0     0.0 |   yes |     2.990        0.003 |           0.1       7.1
+  1_sic          3.0    12.0 |   yes |     2.997       -0.000 |           0.3      10.6
+  1_sic          1.5     0.0 |   yes |     1.482       -0.001 |          -0.1       7.1
+  1_sic          1.5    12.0 |   yes |     1.483       -0.001 |           0.1      10.6
+  2_sic          3.0     0.0 |   yes |     2.988        0.006 |           0.0       7.1
+  2_sic          3.0    12.0 |   yes |     2.998       -0.000 |           0.7       9.9
+  2_sic          1.5     0.0 |   yes |     1.483       -0.000 |           0.0       7.1
+  2_sic          1.5    12.0 |   yes |     1.486       -0.000 |           0.0       9.9
+  1_bemf         3.0     0.0 |   yes |     2.993       -0.001 |          -0.2       4.3
+  1_bemf         3.0    12.0 |   yes |     2.993       -0.000 |          -0.7       5.4
+  1_bemf         1.5     0.0 |   yes |     1.485       -0.004 |          -0.2       4.3
+  1_bemf         1.5    12.0 |   yes |     1.486       -0.005 |          -0.3       5.4
+  2_bemf         3.0     0.0 |   yes |     2.993       -0.001 |          -0.1       3.8
+  2_bemf         3.0    12.0 |   yes |     2.994       -0.000 |          -0.4       5.3
+  2_bemf         1.5     0.0 |   yes |     1.485       -0.004 |          -0.2       3.8
+  2_bemf         1.5    12.0 |   yes |     1.488       -0.003 |           0.0       5.3
+  1_sic_bemf     3.0     0.0 |   yes |     2.992        0.001 |          -0.3       4.1
+  1_sic_bemf     3.0    12.0 |   yes |     2.992        0.000 |          -0.5       5.5
+  1_sic_bemf     1.5     0.0 |   yes |     1.482       -0.001 |           0.1       4.1
+  1_sic_bemf     1.5    12.0 |   yes |     1.483       -0.001 |           0.0       5.5
+  2_sic_bemf     3.0     0.0 |   yes |     2.992        0.000 |          -0.2       3.9
+  2_sic_bemf     3.0    12.0 |   yes |     2.993        0.000 |          -0.2       5.3
+  2_sic_bemf     1.5     0.0 |   yes |     1.483       -0.001 |           0.0       3.9
+  2_sic_bemf     1.5    12.0 |   yes |     1.486        0.001 |           0.0       5.3
+  holds the speed                                                                        OK
+  largest error of the angle [deg]                                                     20.2  OK
+random: 12 runs of each kind for each drive. True values over those that the control believes: resistance 0.9 to 1.4,
+  Ld 0.85 to 1.1, Lq 0.8 to 1.1 (with the injection Ld/Lq not above 0.9), flux 0.9 to 1.02; dead time that the control believes
+  0.6 to 1.1 of the real one; inertia 0.5 to 2 times, breakaway torque 1 to 20 kNm, DC source 1020 to 1100 V, drop of the
+  modules, noise 0.5 to 2 A rms, offsets to 1.5 A and gain of the sensors, position of the rotor
+  drive      run                                              |  arrived    at the  largest    angle    speed  DC link
+                                                              |          first try cur. [A]    [deg]  [r/min]      [V]
+  1          start from rest                                  |   12/ 12    12/ 12      573      3.0    0.011     1099
+  rest, 1: all arrive                                                                    OK
+  2          start from rest                                  |   12/ 12    12/ 12      469      4.1    0.009     1093
+  rest, 2: all arrive                                                                    OK
+  1_imposed  start from rest                                  |   12/ 12    12/ 12      575      2.2    0.006     1098
+  rest, 1_imposed: all arrive                                                            OK
+  1_sic      start from rest                                  |   12/ 12    12/ 12      570      5.8    0.011     1097
+  rest, 1_sic: all arrive                                                                OK
+  2_sic      start from rest                                  |   12/ 12    12/ 12      529      4.6    0.009     1100
+  rest, 2_sic: all arrive                                                                OK
+  1_bemf     start from rest                                  |   12/ 12    12/ 12      571      2.8    0.013     1096
+  rest, 1_bemf: all arrive                                                               OK
+  2_bemf     start from rest                                  |   12/ 12    12/ 12      569      3.5    0.009     1101
+  rest, 2_bemf: all arrive                                                               OK
+  1_sic_bemf start from rest                                  |   12/ 12    12/ 12      571      2.8    0.015     1096
+  rest, 1_sic_bemf: all arrive                                                           OK
+  2_sic_bemf start from rest                                  |   12/ 12    12/ 12      472      5.0    0.013     1098
+  rest, 2_sic_bemf: all arrive                                                           OK
+  1          turned backwards by the wind, 0.05 to 0.5 pu     |   12/ 12    12/ 12      501      2.3    0.001     1089
+  wind, 1: all arrive                                                                    OK
+  2          turned backwards by the wind, 0.05 to 0.5 pu     |   12/ 12    12/ 12      515      2.8    0.001     1099
+  wind, 2: all arrive                                                                    OK
+  1_imposed  turned backwards by the wind, 0.05 to 0.5 pu     |   12/ 12    12/ 12      473      2.0    0.001     1101
+  wind, 1_imposed: all arrive                                                            OK
+  1_sic      turned backwards by the wind, 0.05 to 0.5 pu     |   12/ 12    12/ 12      428      1.7    0.000     1098
+  wind, 1_sic: all arrive                                                                OK
+  2_sic      turned backwards by the wind, 0.05 to 0.5 pu     |   12/ 12    12/ 12      445      3.4    0.001     1100
+  wind, 2_sic: all arrive                                                                OK
+  1_bemf     turned backwards by the wind, 0.05 to 0.5 pu     |   12/ 12    12/ 12      476      1.6    0.002     1100
+  wind, 1_bemf: all arrive                                                               OK
+  2_bemf     turned backwards by the wind, 0.05 to 0.5 pu     |   12/ 12    12/ 12      436      2.5    0.003     1099
+  wind, 2_bemf: all arrive                                                               OK
+  1_sic_bemf turned backwards by the wind, 0.05 to 0.5 pu     |   12/ 12    12/ 12      470      1.6    0.002     1101
+  wind, 1_sic_bemf: all arrive                                                           OK
+  2_sic_bemf turned backwards by the wind, 0.05 to 0.5 pu     |   12/ 12    12/ 12      430      2.6    0.001     1091
+  wind, 2_sic_bemf: all arrive                                                           OK
+  1          turning forwards, 0.05 to 1.3 pu, wind           |   12/ 12    12/ 12      528      4.1    0.000     1109
+  coast, 1: all arrive                                                                   OK
+  2          turning forwards, 0.05 to 1.3 pu, wind           |   12/ 12    12/ 12      536      5.8    0.001     1097
+  coast, 2: all arrive                                                                   OK
+  1_sic      turning forwards, 0.05 to 1.3 pu, wind           |   12/ 12    12/ 12      574      5.0    0.001     1126
+  coast, 1_sic: all arrive                                                               OK
+  2_sic      turning forwards, 0.05 to 1.3 pu, wind           |   12/ 12    12/ 12      465      3.7    0.006     1097
+  coast, 2_sic: all arrive                                                               OK
+  1_bemf     turning forwards, 0.05 to 1.3 pu, wind           |   12/ 12    12/ 12      574      6.5    0.002     1100
+  coast, 1_bemf: all arrive                                                              OK
+  2_bemf     turning forwards, 0.05 to 1.3 pu, wind           |   12/ 12    12/ 12      572      9.3    0.007     1101
+  coast, 2_bemf: all arrive                                                              OK
+  1_sic_bemf turning forwards, 0.05 to 1.3 pu, wind           |   12/ 12    12/ 12      572      3.0    0.001     1086
+  coast, 1_sic_bemf: all arrive                                                          OK
+  2_sic_bemf turning forwards, 0.05 to 1.3 pu, wind           |   12/ 12    12/ 12      519      5.9    0.002     1080
+  coast, 2_sic_bemf: all arrive                                                          OK
+  1          source missing for 10 ms to 3 s, torque > -0.7 pu |   12/ 12    12/ 12      396      1.7    0.000     1206
+  dip, 1: all arrive                                                                     OK
+  2          source missing for 10 ms to 3 s, torque > -0.7 pu |   12/ 12    12/ 12      518      6.5    0.000     1250
+  dip, 2: all arrive                                                                     OK
+  1_sic      source missing for 10 ms to 3 s, torque > -0.7 pu |   12/ 12    12/ 12      396      1.8    0.000     1206
+  dip, 1_sic: all arrive                                                                 OK
+  2_sic      source missing for 10 ms to 3 s, torque > -0.7 pu |   12/ 12    12/ 12      355      4.1    0.002     1286
+  dip, 2_sic: all arrive                                                                 OK
+  1_bemf     source missing for 10 ms to 3 s, torque > -0.7 pu |   12/ 12    12/ 12      395      1.8    0.001     1225
+  dip, 1_bemf: all arrive                                                                OK
+  2_bemf     source missing for 10 ms to 3 s, torque > -0.7 pu |   12/ 12    12/ 12      400      6.1    0.002     1243
+  dip, 2_bemf: all arrive                                                                OK
+  1_sic_bemf source missing for 10 ms to 3 s, torque > -0.7 pu |   12/ 12    12/ 12      414      4.5    0.002     1247
+  dip, 1_sic_bemf: all arrive                                                            OK
+  2_sic_bemf source missing for 10 ms to 3 s, torque > -0.7 pu |   12/ 12    12/ 12      452      7.7    0.005     1240
+  dip, 2_sic_bemf: all arrive                                                            OK
+  1          stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      534      3.0    0.001     1107
+  restart, 1: all arrive                                                                 OK
+  2          stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      547      4.8    0.000     1101
+  restart, 2: all arrive                                                                 OK
+  1_imposed  stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      576      3.9    0.000     1099
+  restart, 1_imposed: all arrive                                                         OK
+  1_sic      stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      571      1.7    0.000     1098
+  restart, 1_sic: all arrive                                                             OK
+  2_sic      stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      571      6.9    0.001     1099
+  restart, 2_sic: all arrive                                                             OK
+  1_bemf     stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      574      3.8    0.001     1113
+  restart, 1_bemf: all arrive                                                            OK
+  2_bemf     stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      573      6.5    0.002     1088
+  restart, 2_bemf: all arrive                                                            OK
+  1_sic_bemf stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      572      3.2    0.001     1091
+  restart, 1_sic_bemf: all arrive                                                        OK
+  2_sic_bemf stop and new start after 10 ms to 4 s            |   12/ 12    12/ 12      571      4.4    0.001     1110
+  restart, 2_sic_bemf: all arrive                                                        OK
+ALL CHECKS PASSED
+$ python3 check/check_drive.py simulink
+simulink: results/*.csv, from the blocks of Simscape and of the library, against the same runs of this check: same PWM, dead
+  time and control, other noise. Speeds are compared up to the closing of the loop and, each with its own time, from there on
+  drive      case       | loop closed [s] | speed diff. max | speed at the end | angle error end | peak current    | DC link Sim. [V] 
+                        |    Sim.    here |  before   after |    Sim.     here |    Sim.    here |    Sim.    here |
+  1          rest       |    0.86    0.86 |   0.000   0.014 |   15.03    15.03 |    -0.1    -0.0 |     569     569 |   1068 to 1070
+  1, rest: closed loop at the end, same speed, angle error, current, DC link             OK
+  1          wind       |    0.72    0.71 |   0.000   0.025 |   15.04    15.04 |    -0.2    -0.2 |     569     569 |   1068 to 1070
+  1, wind: closed loop at the end, same speed, angle error, current, DC link             OK
+  1          coast      |    0.32    0.32 |   0.001   0.026 |   15.01    15.01 |    -0.6    -0.6 |     520     520 |   1070 to 1072
+  1, coast: closed loop at the end, same speed, angle error, current, DC link            OK
+  1          dip        |    0.32    0.32 |   0.000   0.015 |   13.95    13.95 |     0.3     0.3 |     545     547 |    900 to 1111
+  1, dip: closed loop at the end, same speed, angle error, current, DC link              OK
+  1          slow_down  |    0.32    0.32 |   0.001   0.008 |    7.35     7.35 |    -0.1    -0.1 |     494     494 |   1070 to 1071
+  1, slow_down: closed loop at the end, same speed, angle error, current, DC link        OK
+  1          stop       |    0.56    0.55 |   0.000   0.018 |   -0.08    -0.08 |    -0.4    -1.3 |     569     574 |   1070 to 1071
+  1, stop: closed loop at the end, same speed, angle error, current, DC link             OK
+  1          resistance |    0.32    0.32 |   0.000   0.014 |   15.01    15.01 |    -1.8    -1.8 |     442     442 |   1070 to 1072
+  1, resistance: closed loop at the end, same speed, angle error, current, DC link       OK
+  2          rest       |    0.86    0.85 |   0.000   0.042 |   15.02    15.02 |    -0.1     0.0 |     533     534 |   1068 to 1070
+  2, rest: closed loop at the end, same speed, angle error, current, DC link             OK
+  2          wind       |    0.72    0.71 |   0.000   0.032 |   15.02    15.02 |    -0.0     0.2 |     550     551 |   1068 to 1070
+  2, wind: closed loop at the end, same speed, angle error, current, DC link             OK
+  2          coast      |    0.32    0.32 |   0.001   0.026 |   15.01    15.01 |    -0.6    -0.4 |     489     490 |   1070 to 1072
+  2, coast: closed loop at the end, same speed, angle error, current, DC link            OK
+  2          dip        |    0.32    0.32 |   0.000   0.014 |   14.04    14.04 |     0.3     0.2 |     527     527 |    900 to 1114
+  2, dip: closed loop at the end, same speed, angle error, current, DC link              OK
+  2          slow_down  |    0.32    0.32 |   0.000   0.008 |    7.40     7.40 |    -0.0    -0.2 |     459     460 |   1070 to 1072
+  2, slow_down: closed loop at the end, same speed, angle error, current, DC link        OK
+  2          stop       |    0.56    0.55 |   0.000   0.018 |   -0.02    -0.02 |     0.2    -0.5 |     569     574 |   1070 to 1071
+  2, stop: closed loop at the end, same speed, angle error, current, DC link             OK
+  2          resistance |    0.32    0.32 |   0.000   0.014 |   15.01    15.01 |    -1.5    -1.6 |     424     425 |   1070 to 1072
+  2, resistance: closed loop at the end, same speed, angle error, current, DC link       OK
+  1_imposed  rest       |    9.44    9.44 |   0.008   0.013 |   15.05    15.05 |     0.0     0.0 |     569     569 |   1068 to 1070
+  1_imposed, rest: closed loop at the end, same speed, angle error, current, DC link     OK
+  1_imposed  wind       |    8.98    8.96 |   0.025   0.025 |   15.09    15.09 |    -0.1    -0.2 |     569     569 |   1068 to 1070
+  1_imposed, wind: closed loop at the end, same speed, angle error, current, DC link     OK
+  1_imposed  stop       |    0.56    0.55 |   0.000   0.018 |    1.49     1.49 |     0.0    -0.2 |     569     569 |   1069 to 1071
+  1_imposed, stop: closed loop at the end, same speed, angle error, current, DC link     OK
+  1_sic      rest       |    0.86    0.84 |   0.002   0.043 |   15.03    15.03 |    -0.0    -0.0 |     568     569 |   1068 to 1071
+  1_sic, rest: closed loop at the end, same speed, angle error, current, DC link         OK
+  1_sic      stop       |    0.56    0.55 |   0.000   0.019 |   -0.09    -0.09 |     1.2     0.3 |     569     574 |   1069 to 1071
+  1_sic, stop: closed loop at the end, same speed, angle error, current, DC link         OK
+  2_sic      rest       |    0.86    0.83 |   0.001   0.051 |   15.02    15.02 |    -0.1    -0.0 |     533     535 |   1068 to 1070
+  2_sic, rest: closed loop at the end, same speed, angle error, current, DC link         OK
+  2_sic      stop       |    0.56    0.55 |   0.000   0.019 |   -0.02    -0.02 |     0.7    -0.1 |     569     575 |   1069 to 1071
+  2_sic, stop: closed loop at the end, same speed, angle error, current, DC link         OK
+  1_bemf     rest       |    0.86    0.86 |   0.001   0.018 |   15.03    15.03 |    -0.1    -0.2 |     568     569 |   1068 to 1070
+  1_bemf, rest: closed loop at the end, same speed, angle error, current, DC link        OK
+  1_bemf     wind       |    0.72    0.71 |   0.000   0.021 |   15.04    15.03 |    -0.1     0.1 |     569     569 |   1068 to 1070
+  1_bemf, wind: closed loop at the end, same speed, angle error, current, DC link        OK
+  1_bemf     coast      |    0.32    0.32 |   0.001   0.026 |   15.01    15.01 |     0.1     0.1 |     520     520 |   1070 to 1072
+  1_bemf, coast: closed loop at the end, same speed, angle error, current, DC link       OK
+  1_bemf     dip        |    0.32    0.32 |   0.000   0.015 |   13.97    13.97 |     0.1     0.1 |     548     550 |    899 to 1187
+  1_bemf, dip: closed loop at the end, same speed, angle error, current, DC link         OK
+  1_bemf     slow_down  |    0.32    0.32 |   0.001   0.008 |    7.35     7.35 |    -0.0    -0.1 |     496     497 |   1070 to 1071
+  1_bemf, slow_down: closed loop at the end, same speed, angle error, current, DC link   OK
+  1_bemf     stop       |    0.56    0.55 |   0.000   0.018 |   -0.07    -0.07 |    -0.4    -1.4 |     574     579 |   1070 to 1071
+  1_bemf, stop: closed loop at the end, same speed, angle error, current, DC link        OK
+  1_bemf     resistance |    0.32    0.32 |   0.000   0.014 |   15.01    15.01 |    -0.0     0.0 |     439     440 |   1070 to 1072
+  1_bemf, resistance: closed loop at the end, same speed, angle error, current, DC link   OK
+  2_bemf     rest       |    0.86    0.85 |   0.001   0.043 |   15.02    15.02 |    -0.1    -0.0 |     533     535 |   1067 to 1070
+  2_bemf, rest: closed loop at the end, same speed, angle error, current, DC link        OK
+  2_bemf     wind       |    0.72    0.71 |   0.000   0.029 |   15.02    15.02 |    -0.1    -0.1 |     551     553 |   1067 to 1070
+  2_bemf, wind: closed loop at the end, same speed, angle error, current, DC link        OK
+  2_bemf     coast      |    0.32    0.32 |   0.001   0.026 |   15.01    15.01 |    -0.2    -0.2 |     490     491 |   1070 to 1072
+  2_bemf, coast: closed loop at the end, same speed, angle error, current, DC link       OK
+  2_bemf     dip        |    0.32    0.32 |   0.000   0.014 |   14.07    14.07 |    -0.0    -0.1 |     531     533 |    900 to 1071
+  2_bemf, dip: closed loop at the end, same speed, angle error, current, DC link         OK
+  2_bemf     slow_down  |    0.32    0.32 |   0.000   0.008 |    7.40     7.40 |    -0.2    -0.2 |     460     460 |   1070 to 1072
+  2_bemf, slow_down: closed loop at the end, same speed, angle error, current, DC link   OK
+  2_bemf     stop       |    0.56    0.55 |   0.000   0.018 |   -0.02    -0.01 |     0.3    -1.1 |     569     576 |   1070 to 1071
+  2_bemf, stop: closed loop at the end, same speed, angle error, current, DC link        OK
+  2_bemf     resistance |    0.32    0.32 |   0.000   0.014 |   15.01    15.01 |     0.5     0.4 |     425     424 |   1070 to 1072
+  2_bemf, resistance: closed loop at the end, same speed, angle error, current, DC link   OK
+  1_sic_bemf rest       |    0.86    0.85 |   0.001   0.036 |   15.03    15.03 |    -0.2    -0.2 |     568     569 |   1068 to 1070
+  1_sic_bemf, rest: closed loop at the end, same speed, angle error, current, DC link    OK
+  1_sic_bemf stop       |    0.56    0.55 |   0.000   0.019 |   -0.08    -0.08 |     1.1     0.3 |     569     575 |   1069 to 1071
+  1_sic_bemf, stop: closed loop at the end, same speed, angle error, current, DC link    OK
+  2_sic_bemf rest       |    0.84    0.83 |   0.001   0.022 |   15.02    15.02 |    -0.0    -0.0 |     535     539 |   1068 to 1070
+  2_sic_bemf, rest: closed loop at the end, same speed, angle error, current, DC link    OK
+  2_sic_bemf stop       |    0.56    0.55 |   0.000   0.019 |   -0.02    -0.02 |     0.8     0.0 |     569     576 |   1069 to 1071
+  2_sic_bemf, stop: closed loop at the end, same speed, angle error, current, DC link    OK
+ALL CHECKS PASSED
