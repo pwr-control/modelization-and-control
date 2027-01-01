@@ -1,5 +1,6 @@
 """Compiles the C code of the control with the simulated circuit (plant.c) and runs it."""
 import ctypes as ct
+import os
 import pathlib
 import re
 import subprocess
@@ -11,8 +12,13 @@ import machines
 
 HERE = pathlib.Path(__file__).resolve().parent
 CODE = HERE.parent/'ccode'
+# the C code of the library, for its observer bemf_obsv_ipm: environment variable LIBRARY, or the repository library beside this one
+CCALLER = [pathlib.Path(p)/'library/user_defined_functions/ccaller' for p in [os.environ.get('LIBRARY', HERE)] +
+           [p/'library' for p in HERE.parents]]
+CCALLER = next((p for p in CCALLER if (p/'src/bemf_obsv_ipm.c').exists()), None)
+FILES = ['-I', CODE, '-I', CCALLER/'include', CCALLER/'src/bemf_obsv_ipm.c'] if CCALLER else []
 # speeds [r/min], dang: error of the angle [deg], torques [kNm], currents [A] and, as the control sees them, [pu], udc [V];
-# n_hat: speed that the control uses, w_hat + x0 of psm_obsv.h through a filter, n_adapt: w_hat alone
+# n_hat: speed that the control uses, with psm_obsv w_hat + x0 through a filter, n_adapt: w_hat alone
 COLS = 't n n_hat dang te tl i id iq id_hat iq_hat u state n_ref udc psi_hat u_lim te_hat iu theta id_ref n_adapt'.split()
 STATES = 'OFF LISTEN BRAKE ALIGN IMPOSED INJECT CLOSED PAUSE FAULT'.split()
 OFF, LISTEN, BRAKE, ALIGN, IMPOSED, INJECT, CLOSED, PAUSE, FAULT = range(9)
@@ -51,10 +57,12 @@ def library():
     """Shared library with control and circuit, built once for each process."""
     global _lib
     if _lib is None:
+        if not CCALLER:
+            raise SystemExit('bemf_obsv_ipm.c not found: the environment variable LIBRARY must be the folder of the repository library')
         with tempfile.TemporaryDirectory() as tmp:
             so = pathlib.Path(tmp)/'drive.so'
-            files = [HERE/'plant.c'] + sorted(p for p in CODE.glob('*.c') if p.name != 'psm_drive_simulink.c')
-            subprocess.run(['gcc', '-std=gnu11', '-O2', '-Wall', '-Wextra', '-shared', '-fPIC', '-I', CODE, '-o', so, *files, '-lm'], check=True)
+            files = [*FILES, HERE/'plant.c'] + sorted(p for p in CODE.glob('*.c') if p.name != 'psm_drive_simulink.c')
+            subprocess.run(['gcc', '-std=gnu11', '-O2', '-Wall', '-Wextra', '-shared', '-fPIC', '-o', so, *files, '-lm'], check=True)
             _lib = ct.CDLL(str(so))
         d = ct.POINTER(D)
         _lib.simulate.argtypes = [ct.POINTER(Machine), ct.POINTER(Load), ct.POINTER(Source), ct.POINTER(Bridge), d, d, ct.POINTER(Settings),
@@ -62,20 +70,21 @@ def library():
     return _lib
 
 
-def settings(version=1, modules='igbt', start='injection', **change):
-    """Settings of the control. start: 'injection' or 'imposed' (current)."""
+def settings(version=1, modules='igbt', start='injection', observer='psm_obsv', **change):
+    """Settings of the control. start: 'injection' or 'imposed' (current); observer: 'psm_obsv' or 'bemf_obsv_ipm', that of the library."""
     s = Settings()
     w = machines.base(machines.machine(version))['w']
     library().psm_settings_default(ct.byref(s), ct.c_float(machines.t_mech(version)), ct.c_float(w))
-    change = dict(injection=int(start == 'injection'), u_inject=machines.U_INJECT[version], f_inject=machines.MODULES[modules]['f_inject'], **change)
-    for k, v in change.items():
+    chosen = dict(injection=int(start == 'injection'), observer=int(observer == 'bemf_obsv_ipm'), u_inject=machines.U_INJECT[version],
+                  f_inject=machines.MODULES[modules]['f_inject'])
+    for k, v in {**chosen, **change}.items():
         if k not in dict(Settings._fields_):
             raise KeyError(k)
         setattr(s, k, v)
     return s
 
 
-def run(version=1, modules='igbt', start='injection', t_end=10.0, n0=0.0, theta0=1.0, n_ref=None, change=None, stop=None, warm=None,
+def run(version=1, modules='igbt', start='injection', observer='psm_obsv', t_end=10.0, n0=0.0, theta0=1.0, n_ref=None, change=None, stop=None, warm=None,
         dip=None, n_wind=0.0, seed=1, n_out=8, true=None, data=None, set_=None, load=None, bridge=None, inverter=None, source=None,
         trace=None):
     """One run of a machine of machines.py. Returns the signals (dict of arrays), the list of states [(t, state)] and a summary.
@@ -100,7 +109,7 @@ def run(version=1, modules='igbt', start='injection', t_end=10.0, n0=0.0, theta0
     out = np.zeros((rows, len(COLS)))
     info = (D*100)()
     n_ref = m['n_nom'] if n_ref is None else n_ref
-    set_ = settings(version, modules, start, **(set_ or {}))
+    set_ = settings(version, modules, start, observer, **(set_ or {}))
     told = np.array(believed + [iv[k] for k in INVERTER])
     samples = ct.create_string_buffer(lib.trace_size()*(int(t_end/ts)//400 + 1)) if trace is not None else None
     n = lib.simulate(Machine(**real), turbine, Source(**v, dip_from=(dip or (1e9, 1e9))[0], dip_to=(dip or (1e9, 1e9))[1]),

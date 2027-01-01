@@ -111,14 +111,16 @@ Recurring building blocks across the projects:
 
 ### `inv_psm_sensorless`
 - DC source + inverter + direct-drive permanent magnet machine with interior magnets (288 kW, 15 rpm, 120 poles: one of
-  the six systems of a wind generator) + turbine, without position sensor at any speed, fPWM = 4 kHz. Two versions of the
-  machine with the same control code: Ld/Lq = 0.74, started with an imposed current, and 0.42, started with a voltage
-  injected at 500 Hz, with torque at zero speed.
+  the six systems of a wind generator) + turbine, without position sensor at any speed, with torque at zero speed. Two
+  versions of the machine with the same control code: Ld/Lq = 0.74 and 0.42.
+- Start from rest with an injected voltage or, as a choice, with an imposed current. Inverter with IGBT, fPWM = 4 kHz, or with
+  SiC MOSFET, fPWM = 10 kHz (module `danfoss_SKM1700MB20R4S2I4` of the library).
 - The TRGO of the library block `three_phase_pwm_modulator` starts the task of the control, as in `inv_psm`. Whole control in C
-  (`ccode/`, one C Caller): speed of the rotor before the start, braking, start, adaptive flux and speed observer,
-  supervision, modulation. The same files are meant for the microcontroller.
-- `check/check_drive.py` runs the same C code without MATLAB against the same circuit written in C. The `.slx` is still to
-  be built with `build_model.m`.
+  (`ccode/`, one C Caller): speed of the rotor before the start, braking, start, observer, supervision, modulation. The same
+  files are meant for the microcontroller.
+- Two observers to compare: the adaptive one of the note `psm_nonlinear_observer`, and `bemf_obsv_ipm` of the library.
+- `check/check_drive.py` runs the same C code without MATLAB against the same circuit written in C, also with values drawn at
+  random, and compares it with the results of Simulink.
 
 ### `im_analysis_and_design`
 - Induction machine modelling and indirect field-oriented control (ABB M3BP 355MLB 6, 261 kW, 460 V,

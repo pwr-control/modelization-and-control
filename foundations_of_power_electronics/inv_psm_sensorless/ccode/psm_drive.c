@@ -10,6 +10,7 @@
 /* LISTEN */
 #define T_SHORT			0.5e-3f	/* [s] short circuit at the beginning, at most */
 #define I_SHORT			0.15f	/* [pu] current that ends the short circuit */
+#define SMALL_LISTEN	0.75f	/* times w_2: with a smaller back-EMF the injection finds the rotor, whatever its speed */
 /* start with an imposed current */
 #define T_RAMP			0.2f	/* [s] rise of the imposed current */
 #define TURN_ALIGN		0.4f	/* share of t_align in which the axis of the current turns */
@@ -22,9 +23,15 @@
 #define TOL_ANGLE		0.05f
 /* start with the injection */
 #define T_FIND			0.2f	/* [s] to find the axis of the magnets, and the speed if the rotor turns slowly */
-#define TRAVEL			0.5f	/* [rad] the push must turn the rotor by this angle to tell north from south */
+#define TRAVEL			0.5f	/* [rad] the rotor must turn by this angle to tell north from south */
+#define W_FLUX			0.01f	/* [pu] changes of the speed smaller than this tell nothing about the flux */
+#define MEAN_FLUX		0.025f	/* weight of the mean back-EMF, which has the errors of the resistance and of the inverter */
 #define T_PUSH			0.25f	/* share of t_align after which the torque that turns the rotor becomes larger */
 #define SLOW_INJECT		0.1f	/* bandwidth of the current regulators while the injection is on, over its frequency */
+/* observer of the library: the values that are not among the settings */
+#define DELAY_BEMF		2.0f	/* samples from the flux to the angle: its phase compensation */
+#define F_BEMF			20.0f	/* [Hz] filter of the speed that decides whether the injection is on */
+#define ANGLE_BEMF		0.3f	/* [rad] where its search of the axis begins: not at 0, where a rotor may be across the axis */
 
 void psm_settings_default(PSM_SETTINGS *s, float t_mech, float omega_b)
 {
@@ -33,6 +40,7 @@ void psm_settings_default(PSM_SETTINGS *s, float t_mech, float omega_b)
 	s->i_weak = 1.0f;
 
 	s->injection = 1;
+	s->observer = 0;
 	s->i_start = 1.0f;
 	s->t_align = 1.5f*sqrtf(t_mech);
 	s->a_start = 0.15f/t_mech;
@@ -62,6 +70,10 @@ void psm_settings_default(PSM_SETTINGS *s, float t_mech, float omega_b)
 	s->w_follow = 10.0f;
 	s->w_saliency = 60.0f;
 
+	s->fb_p = 0.2f;
+	s->fb_comp = 1.0f;
+	s->w_pll = omega_b;
+
 	s->quality = 0.9f;
 	s->w_min = 0.04f;
 	s->t_brake = 5.0f*t_mech;
@@ -89,6 +101,20 @@ static void try_again(PSM_DRIVE *d)
 	go(d, PSM_PAUSE);
 }
 
+static void init_library(PSM_DRIVE *d)
+{
+	const PSM_SETTINGS *s = &d->set;
+	const PSM_PAR *p = &d->par;
+	const float ts = d->inv.ts;
+	const float p1 = expf(-s->w_pll*ts);
+	const float p2 = expf(-4.0f*s->w_pll*ts);
+
+	bemf_obsv_ipm_init(&d->bemf, s->fb_p, 0.0f, s->fb_p, 0.0f, d->base.omega, 1.0f, p->rs, p->ld, p->lq, p->psi_m,
+		(1.0f - p1)*(1.0f - p2)/ts, 2.0f - p1 - p2, DELAY_BEMF*d->h, s->fb_comp, F_BEMF, s->u_inject, s->f_inject, s->w_saliency, s->w_1, s->w_2,
+		s->i_push);
+	bemf_obsv_ipm_ts(&d->bemf, ts);
+}
+
 void psm_drive_init(PSM_DRIVE *d, const PSM_DATA *data, const PSM_INVERTER *inv, const PSM_SETTINGS *set)
 {
 	const PSM_VEC zero = psm_vec(0.0f, 0.0f);
@@ -96,12 +122,14 @@ void psm_drive_init(PSM_DRIVE *d, const PSM_DATA *data, const PSM_INVERTER *inv,
 	d->data = *data;
 	d->inv = *inv;
 	d->set = *set;
+	d->set.injection = set->injection || set->observer;
 	d->state = PSM_OFF;
 	d->tries = d->n_sum = d->n_listen = d->pwm_on = 0;
 	d->t = d->t_lost = d->t_good = d->w_seen = d->psi_seen = 0.0f;
-	d->w_ref = d->w = d->w_hat = d->w_imposed = d->angle = d->angle_i = d->w_emf = d->w_int = d->id_weak = d->u_hf = d->travel = d->w_push = 0.0f;
+	d->w_ref = d->w = d->w_hat = d->w_imposed = d->angle = d->angle_i = d->w_emf = d->w_int = d->id_weak = d->u_hf = d->u_hf1 = 0.0f;
+	d->travel = d->n_push = d->mean_w = d->mean_e = d->mean_ww = d->mean_we = 0.0f;
 	d->u_mean = d->u_lim = d->n_hat = d->torque_hat = 0.0f;
-	d->u_sum = d->i_sum = d->i_ref = d->i_int = d->i = d->u1 = d->u2 = zero;
+	d->u_sum = d->i_sum = d->i_ref = d->i_int = d->i = d->i1 = d->u1 = d->u2 = zero;
 	d->duty[0] = d->duty[1] = d->duty[2] = 0.5f;
 
 	d->fault = psm_data_check(data);
@@ -117,9 +145,10 @@ void psm_drive_init(PSM_DRIVE *d, const PSM_DATA *data, const PSM_INVERTER *inv,
 	d->set.i_weak = fminf(d->set.i_weak, 0.95f*d->set.i_max);
 	d->set.i_start = fminf(d->set.i_start, d->set.i_max);
 	d->set.i_push = fminf(d->set.i_push, d->set.i_max);
-	psm_listen_init(&d->listen, inv->ts, d->base.omega);
+	psm_listen_init(&d->listen, inv->ts, d->base.omega, d->set.injection ? SMALL_LISTEN*d->set.w_2 : 0.0f);
 	psm_inject_init(&d->inject, &d->par, d->set.u_inject, d->set.f_inject, inv->ts, d->base.omega);
 	psm_obsv_init(&d->obsv, inv->ts, d->base.omega);
+	init_library(d);
 }
 
 /* ------------------------------------------------------------------------------------------------------------- sequence */
@@ -136,6 +165,14 @@ static void bumpless(PSM_DRIVE *d, float angle, PSM_VEC forward)
 	d->i_int = psm_sub(psm_mulc(d->u1, psm_unit(angle)), forward);
 }
 
+/* in the frame of the observer, without the injection */
+static PSM_VEC mean_current(const PSM_DRIVE *d)
+{
+	const float x = d->inject.level;
+
+	return psm_add(psm_scale(d->obsv.idq, 1.0f - x), psm_scale(d->inject.mean, x));
+}
+
 static void start_observer(PSM_DRIVE *d, float angle, float w)
 {
 	const PSM_SETTINGS *s = &d->set;
@@ -143,14 +180,36 @@ static void start_observer(PSM_DRIVE *d, float angle, float w)
 
 	psm_gains_init(&g, &d->par, d->base.omega, s->w_i, s->w_chi, s->w_gamma, s->k_psi, s->w_emf, s->injection ? s->w_saliency : s->w_follow);
 	psm_obsv_start(&d->obsv, &d->par, &g, angle, w, d->i);
-	psm_inject_start(&d->inject, d->obsv.idq);
+	psm_inject_start(&d->inject, d->i);
+	d->u_hf = d->u_hf1 = 0.0f;
 	d->w = d->w_hat = w;
+}
+
+/* the observer of the library has its own way to see if the rotor turns; LISTEN has done it already, so it starts from the state after that:
+ * BEMF_OBSV_IPM_RUN with this angle and this speed, or BEMF_OBSV_IPM_FIND, the search of the axis */
+static void start_library(PSM_DRIVE *d, float angle, float w, int start_state)
+{
+	BEMF_OBSV_IPM *b = &d->bemf;
+	const PSM_VEC psi = psm_scale(psm_unit(angle), d->par.psi_m);
+
+	bemf_obsv_ipm_reset(b);
+	b->start_state = start_state;
+	b->motorc_psi_m_norm = d->par.psi_m;
+	b->theta_hat = angle;
+	b->omega_hat = b->omega_hat_flt = w;
+	b->psi_r_alpha_hat = b->psi_r_alpha_hat_hat = psi.x;
+	b->psi_r_beta_hat = b->psi_r_beta_hat_hat = psi.y;
+	b->psi_lq_alpha_hat = d->par.lq*d->i.x;
+	b->psi_lq_beta_hat = d->par.lq*d->i.y;
+	b->psi_s_alpha_hat = psi.x + b->psi_lq_alpha_hat;
+	b->psi_s_beta_hat = psi.y + b->psi_lq_beta_hat;
 }
 
 static void go_listen(PSM_DRIVE *d)
 {
 	d->i_ref = d->i_int = psm_vec(0.0f, 0.0f);
 	d->n_listen = 0;
+	d->u_hf = d->u_hf1 = 0.0f;
 	psm_listen_start(&d->listen, d->par.rs, d->par.lq, d->i);
 	go(d, PSM_LISTEN);
 }
@@ -158,10 +217,13 @@ static void go_listen(PSM_DRIVE *d)
 static void go_closed(PSM_DRIVE *d)
 {
 	const PSM_OBSV *o = &d->obsv;
+	const PSM_VEC i = mean_current(d);
+	PSM_VEC forward = decoupling(d, i, o->omega, d->par.psi_m);
 
-	bumpless(d, o->theta, decoupling(d, o->idq, o->omega, d->par.psi_m));
-	d->i_ref = o->idq;
-	d->w_int = o->idq.y;
+	forward.x += d->u_hf1;
+	bumpless(d, o->theta, forward);
+	d->i_ref = i;
+	d->w_int = i.y;
 	d->w_ref = d->w;
 	d->u_mean = d->u_lim;
 	/* current against the magnets that this speed needs already without load */
@@ -193,8 +255,11 @@ static void go_imposed(PSM_DRIVE *d, float angle, float w, int state)
 static void go_inject(PSM_DRIVE *d)
 {
 	start_observer(d, 0.0f, 0.0f);
+	if (d->set.observer)
+		start_library(d, ANGLE_BEMF, 0.0f, BEMF_OBSV_IPM_FIND);
 	d->i_ref = psm_vec(0.0f, 0.0f);
 	bumpless(d, 0.0f, d->i_ref);
+	d->travel = d->n_push = d->mean_w = d->mean_e = d->mean_ww = d->mean_we = 0.0f;
 	go(d, PSM_INJECT);
 }
 
@@ -228,6 +293,8 @@ static void after_listen(PSM_DRIVE *d)
 		d->par.psi_m = psm_limit(flux, 0.8f, 1.05f);
 	}
 	start_observer(d, angle, l->omega);
+	if (s->observer)
+		start_library(d, angle, l->omega, BEMF_OBSV_IPM_RUN);
 	if (s->injection || l->omega > s->w_release)
 		go_closed(d);
 	else if (l->omega < -s->w_low)
@@ -286,31 +353,58 @@ static void handover(PSM_DRIVE *d)
 		try_again(d);
 }
 
-/* INJECT: north and south of the magnets look the same to the injection. A current along q pushes the rotor: forwards if the frame is
- * on the north, backwards if it is on the south. The angle counts from what the rotor would have done without it */
+/* INJECT: north and south of the magnets look the same to the injection, not to the back-EMF: along q it is +flux*speed if the frame is on
+ * the north, -flux*speed if it is on the south. A current along q moves the rotor, if the load does not. The slope of a straight line
+ * through the samples of speed and back-EMF is the flux with its sign; the constant takes the errors of resistance and inverter */
 static void find_magnets(PSM_DRIVE *d)
 {
 	const PSM_SETTINGS *s = &d->set;
+	const PSM_PAR *p = &d->par;
 	PSM_OBSV *o = &d->obsv;
 	const float t = d->t - T_FIND;
+	const float w = o->omega;
+	/* back-EMF of the period that ends at this sample */
+	const PSM_VEC drop = psm_add(psm_scale(psm_add(d->i, d->i1), 0.5f*p->rs), psm_scale(psm_sub(d->i, d->i1), p->lq/d->h));
+	const float e = psm_mulc(psm_sub(d->u2, drop), psm_unit(o->theta)).y;
+	float k, flux;
 
-	if (t < 0.0f) {
-		/* the axis is found; the second half of the time gives the speed */
-		d->travel = t < -0.5f*T_FIND ? 0.0f : d->travel + o->omega_0*d->h;
-		if (t + d->inv.ts < 0.0f)
-			return;
-		d->w_push = d->travel/(0.5f*T_FIND*d->base.omega);
-		d->travel = 0.0f;
-	}
+	if (t < 0.0f)
+		return;
 	d->i_ref.y = fminf(s->i_push*fmaxf(t/(T_PUSH*s->t_align), 1.0f), s->i_max);		/* more if the friction holds the rotor */
-	d->travel += (o->omega_0 - d->w_push)*d->h;
-	if (d->travel < -TRAVEL) {
+	d->travel += o->omega_0*d->h;
+	d->n_push += 1.0f;
+	k = 1.0f/d->n_push;
+	d->mean_w += k*(w - d->mean_w);
+	d->mean_e += k*(e - d->mean_e);
+	d->mean_ww += k*(w*w - d->mean_ww);
+	d->mean_we += k*(w*e - d->mean_we);
+	k = 1.0f - MEAN_FLUX;
+	flux = (d->mean_we - k*d->mean_w*d->mean_e)/(d->mean_ww - k*d->mean_w*d->mean_w + W_FLUX*W_FLUX);
+	if (fabsf(d->travel) < TRAVEL || fabsf(flux) < 0.5f*p->psi_m) {
+		if (t > s->t_align)
+			try_again(d);
+		return;
+	}
+	if (flux < 0.0f) {
 		const PSM_GAINS g = o->gain;
 
 		psm_obsv_start(o, &d->par, &g, o->theta + PSM_PI, d->w, d->i);
 		psm_inject_turn(&d->inject);
+		d->u_hf = -d->u_hf;
+		d->u_hf1 = -d->u_hf1;
 	}
-	if (fabsf(d->travel) > TRAVEL)
+	go_closed(d);
+}
+
+/* INJECT with the observer of the library, which finds axis and north by itself: it says which current it wants to move the rotor, and when it
+ * has finished */
+static void follow(PSM_DRIVE *d)
+{
+	const PSM_SETTINGS *s = &d->set;
+	const float t = d->t - T_FIND;
+
+	d->i_ref.y = fminf(d->bemf.i_q_start*fmaxf(t/(T_PUSH*s->t_align), 1.0f), s->i_max);		/* more if the friction holds the rotor */
+	if (d->bemf.start_state == BEMF_OBSV_IPM_RUN)
 		go_closed(d);
 	else if (t > s->t_align)
 		try_again(d);
@@ -369,7 +463,10 @@ static void sequence(PSM_DRIVE *d, const PSM_DRIVE_INPUT *in)
 		handover(d);
 		break;
 	case PSM_INJECT:
-		find_magnets(d);
+		if (s->observer)
+			follow(d);
+		else
+			find_magnets(d);
 		break;
 	case PSM_CLOSED:
 		/* the back-EMF is too small: the rotor is not where the observer thinks. At low speed there is only the injection to see it */
@@ -541,7 +638,7 @@ static PSM_VEC magnet_loop(PSM_DRIVE *d)
 {
 	const PSM_OBSV *o = &d->obsv;
 	const float x = d->inject.level;
-	const PSM_VEC i = psm_add(psm_scale(o->idq, 1.0f - x), psm_scale(d->inject.mean, x));
+	const PSM_VEC i = mean_current(d);
 	PSM_VEC forward = decoupling(d, i, o->omega, d->par.psi_m);
 
 	forward.x += d->u_hf;
@@ -581,9 +678,10 @@ static void observe(PSM_DRIVE *d)
 	PSM_OBSV *o = &d->obsv;
 	float ds = 0.0f, c = 1.0f;
 
+	d->u_hf1 = d->u_hf;
 	d->u_hf = 0.0f;
 	if (d->state == PSM_INJECT || (d->state == PSM_CLOSED && s->injection)) {
-		d->u_hf = psm_inject_process(&d->inject, psm_mulc(d->i, psm_unit(o->theta_0)), d->state == PSM_INJECT || fabsf(d->w) < 1.1f*s->w_2);
+		d->u_hf = psm_inject_process(&d->inject, d->i, psm_unit(o->theta_0), d->state == PSM_INJECT || fabsf(d->w) < 1.1f*s->w_2);
 		ds = d->inject.delta;
 		c = d->state == PSM_INJECT ? 0.0f : psm_limit((fabsf(d->w) - s->w_1)/(s->w_2 - s->w_1), 0.0f, 1.0f);
 	} else if (d->state == PSM_ALIGN || d->state == PSM_IMPOSED) {
@@ -594,6 +692,26 @@ static void observe(PSM_DRIVE *d)
 	psm_obsv_process(o, d->i, d->u1, ds, c);
 	d->w += PSM_2PI*s->f_speed*d->inv.ts*(o->omega - d->w);
 	d->w_hat += PSM_2PI*s->f_speed*d->inv.ts*(o->omega_hat - d->w_hat);
+}
+
+/* the observer of the library: its results take the place of those of psm_obsv and psm_inject */
+static void observe_library(PSM_DRIVE *d)
+{
+	PSM_OBSV *o = &d->obsv;
+	BEMF_OBSV_IPM *b = &d->bemf;
+	const float w = bemf_obsv_ipm_process(b, d->u1.x, d->u1.y, d->i.x, d->i.y, 1.0f);
+	const float angle = psm_wrap(b->theta_hat - w*d->h);		/* theta_hat is the angle at the next sample */
+
+	d->u_hf1 = cosf(angle - o->theta) < 0.0f ? -d->u_hf : d->u_hf;		/* its frame may have turned by 180 degrees */
+	d->u_hf = b->u_d_hf;
+	d->inject.mean = psm_vec(b->i_d_hat, b->i_q_hat);
+	d->inject.level = b->hf_level;
+	o->theta = angle;
+	o->omega = o->omega_hat = w;
+	o->idq = psm_mulc(d->i, psm_unit(angle));
+	o->psi = psm_abs(psm_vec(b->psi_r_alpha_hat, b->psi_r_beta_hat));
+	d->w += PSM_2PI*d->set.f_speed*d->inv.ts*(w - d->w);
+	d->w_hat = d->w;
 }
 
 void psm_drive_process(PSM_DRIVE *d, const PSM_DRIVE_INPUT *in)
@@ -612,8 +730,12 @@ void psm_drive_process(PSM_DRIVE *d, const PSM_DRIVE_INPUT *in)
 	/* circle inside the hexagon, without the smallest pulses and the compensation of the dead time */
 	d->u_lim = (2.0f*d->inv.m_max - 1.0f - d->inv.t_dead/d->inv.ts)*in->u_dc/(PSM_SQRT3*d->base.u);
 
-	if (d->state >= PSM_BRAKE && d->state <= PSM_CLOSED)
-		observe(d);
+	if (d->state >= PSM_BRAKE && d->state <= PSM_CLOSED) {
+		if (d->set.observer)
+			observe_library(d);
+		else
+			observe(d);
+	}
 	sequence(d, in);
 
 	d->pwm_on = 1;
@@ -645,6 +767,7 @@ void psm_drive_process(PSM_DRIVE *d, const PSM_DRIVE_INPUT *in)
 		modulate(d, u, in->u_dc);
 	else
 		d->duty[0] = d->duty[1] = d->duty[2] = 0.5f;
+	d->i1 = d->i;
 	d->u2 = d->u1;
 	d->u1 = u;
 

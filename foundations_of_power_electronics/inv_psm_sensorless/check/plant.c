@@ -188,7 +188,7 @@ int simulate(const motor_t *cold, const load_t *f, const supply_t *v, const brid
 				o[18] = i[0];
 				o[19] = remainder(theta, 2*M_PI);
 				o[20] = d.i_ref.x;
-				o[21] = d.obsv.omega_hat*d.base.n;
+				o[21] = d.w_hat*d.base.n;
 				if (d.state == PSM_CLOSED && d.t > 0.1)
 					e_peak = fmax(e_peak, fabs(e));
 			}

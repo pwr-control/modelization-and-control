@@ -8,7 +8,7 @@
  * the error of the inverter and of the sensors:
  *     speed = angle(z)/(time of a block),   flux of the magnets = (x - c)/(j*speed), amplitude and angle.
  * The same method as im_listen of inv_im_sensorless: there the vector decays, here it does not. Two turns of the rotor are enough; a
- * rotor that has not made them at the end is slow or still.
+ * rotor that has not made them at the end is slow or still. When this is enough to know, a small back-EMF says it much earlier.
  */
 #ifndef _PSM_LISTEN_
 #define _PSM_LISTEN_
@@ -25,6 +25,7 @@ typedef struct psm_listen_s {
 	float		rs, lq;		/* [pu] */
 	int			n_block;	/* samples */
 	float		time;		/* of a block [pu]: angle at the rated speed */
+	float		small;		/* back-EMF below which the speed does not matter [pu]: the result is then a rotor at rest */
 	/* sums */
 	int			n;
 	int			blocks;
@@ -41,7 +42,7 @@ typedef struct psm_listen_s {
 } psm_listen_t;
 #define PSM_LISTEN_T psm_listen_t
 
-void psm_listen_init(PSM_LISTEN_T *l, float ts, float omega_b);
+void psm_listen_init(PSM_LISTEN_T *l, float ts, float omega_b, float small);
 /* i: current at the first sample */
 void psm_listen_start(PSM_LISTEN_T *l, float rs, float lq, PSM_VEC i);
 /* every ts; u: voltage applied up to this sample, i: current at this sample. 1: finished */

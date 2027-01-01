@@ -4,8 +4,9 @@
  */
 #include <psm_listen.h>
 
-void psm_listen_init(PSM_LISTEN_T *l, float ts, float omega_b)
+void psm_listen_init(PSM_LISTEN_T *l, float ts, float omega_b, float small)
 {
+	l->small = small;
 	l->n_block = (int)fmaxf(PSM_LISTEN_BLOCK/(ts*omega_b) + 0.5f, 2.0f);
 	l->time = (float)l->n_block*ts*omega_b;
 	psm_listen_start(l, 0.0f, 0.0f, psm_vec(0.0f, 0.0f));
@@ -48,6 +49,7 @@ static void solve(PSM_LISTEN_T *l)
 int psm_listen_process(PSM_LISTEN_T *l, PSM_VEC u, PSM_VEC i)
 {
 	PSM_VEC y;
+	int small;
 
 	if (l->blocks >= PSM_LISTEN_BLOCKS)
 		return 1;
@@ -59,6 +61,7 @@ int psm_listen_process(PSM_LISTEN_T *l, PSM_VEC u, PSM_VEC i)
 	l->acc = psm_vec(0.0f, 0.0f);
 	l->n = 0;
 	l->i_block = i;
+	small = psm_abs(y) < l->small;
 	if (l->blocks == 0)
 		l->ref = y;
 	y = psm_sub(y, l->ref);
@@ -73,6 +76,10 @@ int psm_listen_process(PSM_LISTEN_T *l, PSM_VEC u, PSM_VEC i)
 	l->blocks++;
 	if (l->blocks < PSM_LISTEN_FAST)
 		return 0;
+	if (small) {
+		l->omega = l->quality = 0.0f;
+		return 1;
+	}
 	solve(l);
 	return l->blocks >= PSM_LISTEN_BLOCKS || (l->quality > PSM_LISTEN_QUALITY && fabsf(l->omega)*l->time*(float)l->blocks > PSM_LISTEN_ANGLE);
 }

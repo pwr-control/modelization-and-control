@@ -1,9 +1,9 @@
-function param = setup_param(case_name, version, modules, start)
+function param = setup_param(case_name, version, modules, start, observer)
 %SETUP_PARAM  Everything that inv_psm_sensorless.slx needs, in the struct param.
 %
 %   param = setup_param                                       version 1, start from rest
-%   param = setup_param(case_name, version)                   IGBT, start with the injection
-%   param = setup_param(case_name, version, modules, start)
+%   param = setup_param(case_name, version)                   IGBT, start with the injection, observer psm_obsv
+%   param = setup_param(case_name, version, modules, start, observer)
 %
 %   version      1   little saliency, Ld/Lq = 0.74
 %                2   strong saliency, the same machine with Lq/Ld = 2.5
@@ -11,6 +11,8 @@ function param = setup_param(case_name, version, modules, start)
 %                'sic'        SiC MOSFET, modules SKM1700MB20R4S2I4 of the library, 10 kHz
 %   start        'injection'  from rest the position of the rotor comes from an injected voltage
 %                'imposed'    an imposed current (I-f) turns the rotor until the back-EMF is large enough
+%   observer     'psm_obsv'       adaptive observer with the equations of G. Cignali (ccode/psm_obsv.h)
+%                'bemf_obsv_ipm'  that of the library, with its own injection
 %   case_name    'rest'       start from rest
 %                'wind'       the wind turns the turbine backwards at 3 r/min
 %                'coast'      the turbine already turns at 7.5 r/min and the wind gives the rated torque at 15 r/min: generator
@@ -18,6 +20,8 @@ function param = setup_param(case_name, version, modules, start)
 %                'slow_down'  the speed reference goes from 15 to 7.5 r/min with the wind: generator
 %                'stop'       the speed reference is zero and the wind gives the rated torque: with the injection the turbine stands
 %                             still, with the imposed current it goes on at the lowest speed, 1.5 r/min
+%                'resistance' generator at 15 r/min with the rated torque, the control believes half of the resistance; psm_obsv with
+%                             high gains, those of a good start without injection: its speed state alone is then wrong by some percent
 %
 %   Groups: param.sim, .time, .motor, .load, .source, .dclink, .inv, .meas, .ctrl.
 %   The control reads only the data of the machine (param.motor.data), those of the inverter (param.inv.data) and its settings
@@ -27,8 +31,11 @@ function param = setup_param(case_name, version, modules, start)
     if nargin < 2, version = 1; end
     if nargin < 3, modules = 'igbt'; end
     if nargin < 4, start = 'injection'; end
+    if nargin < 5, observer = 'psm_obsv'; end
     assert(any(version == [1 2]), 'setup_param: version 1 or 2');
     assert(any(strcmp(start, {'injection', 'imposed'})), 'setup_param: start injection or imposed');
+    assert(any(strcmp(observer, {'psm_obsv', 'bemf_obsv_ipm'})), 'setup_param: observer psm_obsv or bemf_obsv_ipm');
+    assert(strcmp(observer, 'psm_obsv') || strcmp(start, 'injection'), 'setup_param: bemf_obsv_ipm starts only with the injection');
     rpm = pi/30;
 
     %% Modules and carrier
@@ -96,8 +103,6 @@ function param = setup_param(case_name, version, modules, start)
     param.motor.Lmu = 0.1*m.Ld;                         % [H]
     param.motor.La = (m.Ld + m.Lq - 2*param.motor.Lmu)/3;
     param.motor.Lb = (m.Lq - m.Ld)/3;
-    % what the control knows, psm_data_t: pole_pairs, n_nom, i_nom, rs, ld, lq, psi_m
-    param.motor.data = [m.pp, m.n_nom, m.i_nom, m.Rs, m.Ld, m.Lq, m.psi_m];
     % base values of the control, peak of a phase: the same as in inv_psm
     param.motor.omega_bez = m.n_nom*rpm*m.pp;           % [rad/s] electrical
     param.motor.psi_bez = m.psi_m;                      % [V*s]
@@ -135,8 +140,8 @@ function param = setup_param(case_name, version, modules, start)
     param.motor.t_mech = (param.motor.J + param.load.J)*m.n_nom*rpm/param.motor.tau_bez;      % [s]
     U_INJECT = [0.8, 0.4];                              % [pu] injected voltage, version 1 and 2: a small saliency needs more
     param.ctrl.settings = settings(param.motor.t_mech, param.motor.omega_bez, double(strcmp(start, 'injection')), ...
-        U_INJECT(version), param.ctrl.f_inject);
-    param.ctrl.settings_data = cell2mat(struct2cell(param.ctrl.settings)).';
+        double(strcmp(observer, 'bemf_obsv_ipm')), U_INJECT(version), param.ctrl.f_inject);
+    param.ctrl.rs_factor = 1;                           % resistance that the control believes over that of the machine
     param.ctrl.n_ref = m.n_nom;                         % [r/min]
     param.ctrl.t_ref2 = 1e3;                            % [s] from here the reference is n_ref2
     param.ctrl.n_ref2 = param.ctrl.n_ref;
@@ -145,14 +150,15 @@ function param = setup_param(case_name, version, modules, start)
     param.sim.case = case_name;
     param.sim.modules = modules;
     param.sim.start = start;
+    param.sim.observer = observer;
     param.sim.n_0 = 0;                                  % [r/min] speed when the drive is switched on
     switch case_name
         case 'rest'
-            param.sim.t_end = 22;                       % [s]
+            param.sim.t_end = 16 + 6*strcmp(start, 'imposed');                  % [s]
         case 'wind'
             param.sim.n_0 = -3;
             param.load.n_wind = -3;
-            param.sim.t_end = 20;
+            param.sim.t_end = 18 + 2*strcmp(start, 'imposed');
         case 'coast'
             param.sim.n_0 = 7.5;
             param.load.n_wind = 15*sqrt(2);
@@ -176,32 +182,43 @@ function param = setup_param(case_name, version, modules, start)
             param.ctrl.n_ref = 0;
             param.ctrl.n_ref2 = 0;
             param.sim.t_end = 8;
+        case 'resistance'
+            param.sim.n_0 = 15;
+            param.load.n_wind = 15*sqrt(2);
+            param.ctrl.rs_factor = 0.5;
+            param.ctrl.settings.k_psi = 0.7;
+            param.ctrl.settings.w_chi = 120;
+            param.sim.t_end = 10;
         otherwise
             error('setup_param: case %s not known', case_name);
     end
     param.motor.omega_0 = m.pp*param.sim.n_0*rpm;       % [rad/s] electrical
     param.motor.theta_0 = 1;                            % [rad] the control does not know it
     param.load.omega_0 = param.sim.n_0*rpm;             % [rad/s]
+    param.ctrl.settings_data = cell2mat(struct2cell(param.ctrl.settings)).';
+    % what the control knows, psm_data_t: pole_pairs, n_nom, i_nom, rs, ld, lq, psi_m
+    param.motor.data = [m.pp, m.n_nom, m.i_nom, param.ctrl.rs_factor*m.Rs, m.Ld, m.Lq, m.psi_m];
     % psm_inverter_t: ts, i_max, i_trip, t_dead, r_on, i_zero, m_max, udc_low, udc_back, udc_max, udc_hold, udc_top, udc_span, p_back
     v = param.inv;
     param.inv.data = [param.time.ts, v.i_max, v.i_trip, param.time.dead_time, v.Ron, v.i_zero, v.m_max, v.udc_low, v.udc_back, ...
         v.udc_max, v.udc_hold, v.udc_top, v.udc_span, v.p_back];
 
     % columns of log_ts, written by the block log_ts in scopes_and_log; the last ones are in the order of param.sim.log_drive
-    param.sim.log_drive = {'state', 'fault', 'n_ref', 'n_hat', 'torque_hat', 'theta_hat', 'psi_hat', 'i_d_ref', 'i_q_ref', ...
+    param.sim.log_drive = {'state', 'fault', 'n_ref', 'n_hat', 'n_adapt', 'torque_hat', 'theta_hat', 'psi_hat', 'i_d_ref', 'i_q_ref', ...
         'i_d', 'i_q', 'u', 'u_lim', 'rs', 'psi_m'};
     param.sim.log_names = [{'n', 'tau_m', 'tau_load', 'theta', 'i_u', 'i_v', 'i_w', 'u_dc'}, param.sim.log_drive];
 end
 
-function s = settings(t_mech, omega_b, injection, u_inject, f_inject)
+function s = settings(t_mech, omega_b, injection, observer, u_inject, f_inject)
     % psm_settings_t of ccode/psm_drive.h in its order; where nothing is chosen, the values of psm_settings_default(). Per unit of the
-    % machine, seconds, speed of the observer in rad/s. t_mech: time from rest to the rated speed with the rated torque [s],
+    % machine, seconds, bandwidths of the observers in rad/s. t_mech: time from rest to the rated speed with the rated torque [s],
     % omega_b: rated electrical speed [rad/s].
     % reference
     s.ramp = min(0.1, 0.4/t_mech);      % [pu/s] ramp of the speed reference
     s.i_max = 1.3;          % limit of the current, below that of the inverter
     s.i_weak = 1.0;         % largest current against the magnets when the voltage is not enough
     s.injection = injection;            % 1: start and low speed with the injection, 0: with the imposed current
+    s.observer = observer;  % 0: psm_obsv, 1: bemf_obsv_ipm of the library
     % imposed current
     s.i_start = 1.0;        % its amplitude
     s.t_align = 1.5*sqrt(t_mech);       % [s] for the rotor to come to rest on the axis: 0.6 to 3 times this value
@@ -223,14 +240,18 @@ function s = settings(t_mech, omega_b, injection, u_inject, f_inject)
     s.f_speed = 2.5;        % [Hz] filter of the speed
     s.ki_weak = 20;         % [1/s] field weakening
     s.u_margin = 0.95;      % share of the available voltage that the control uses
-    % observer
+    % observer psm_obsv
     s.w_i = 628.3;          % [rad/s] bandwidth of the current
     s.w_chi = 30;           % [rad/s] of the auxiliary variable
     s.w_gamma = 60;         % [rad/s] of the speed
     s.k_psi = 0.2;          % correction of the flux; the loop is stable below 0.74 (note)
     s.w_emf = 10;           % [rad/s] alignment of the frame on the back-EMF, natural frequency
     s.w_follow = 10;        % [rad/s] on the imposed current
-    s.w_saliency = 60;      % [rad/s] on the injection
+    s.w_saliency = 60;      % [rad/s] on the injection, for both observers
+    % observer bemf_obsv_ipm
+    s.fb_p = 0.2;           % feedback of the flux
+    s.fb_comp = 1;          % 1: the angle that fb_p adds is given back, 0: it is not
+    s.w_pll = omega_b;      % [rad/s] poles of its PLL: this value and four times as much
     % supervision
     s.quality = 0.9;        % smallest quality of the measured speed
     s.w_min = 0.04;         % below this speed the rotor is taken as still

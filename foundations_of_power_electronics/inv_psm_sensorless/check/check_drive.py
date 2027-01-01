@@ -2,15 +2,18 @@
 """Check of the control in ccode without MATLAB: the C code is compiled with gcc and runs against the circuit of the model written in
 C (plant.c): PWM and TRGO of the library block, dead time, bridge, machine, turbine, DC link, sensors with noise.
 
-    python3 check_drive.py                            all the parts, 7 to 8 minutes with 4 cores
+    python3 check_drive.py                            all the parts, about 20 minutes with 4 cores
     python3 check_drive.py observer starts            only these parts
     python3 check_drive.py cases --drives 1,2_sic     only these drives
     python3 check_drive.py random --runs 200          more runs with random values
     python3 check_drive.py random --kinds rest,wind   only these kinds of runs
 
-Drives: 1, 2        version of the machine, IGBT, start with the injection
-        1_imposed   start with the imposed current
+The observer bemf_obsv_ipm is in the repository library: beside this one, or in the folder given by the environment variable LIBRARY.
+
+Drives: 1, 2           version of the machine, IGBT, start with the injection, observer psm_obsv
+        1_imposed      start with the imposed current
         1_sic, 2_sic   SiC MOSFET
+        1_bemf, 2_bemf, 1_sic_bemf, 2_sic_bemf   the same with the observer bemf_obsv_ipm
 
 Parts: files     numbers of setup_param.m against the C code and machines.py
        observer  psm_obsv.c against the test vectors of the note psm_nonlinear_observer, step by step
@@ -18,7 +21,7 @@ Parts: files     numbers of setup_param.m against the C code and machines.py
        starts    starts from many speeds and positions of the rotor
        low       injection: zero speed with the rated torque, low speed, a reversal
        saliency  injection with version 1: how close may Ld and Lq be?
-       speed     steady error of the speed that the control uses and of the state w_hat of the observer alone
+       speed     steady error of the speed that the control uses and of the state w_hat of psm_obsv alone
        lost      the source disappears while the machine is a generator
        listen    speed of the rotor measured before the start
        data      the control believes wrong values of the machine
@@ -44,6 +47,8 @@ import machines
 FOLDER = drive.HERE.parent
 DRIVES = {'1': dict(version=1), '2': dict(version=2), '1_imposed': dict(version=1, start='imposed'), '1_sic': dict(version=1, modules='sic'),
           '2_sic': dict(version=2, modules='sic')}
+DRIVES |= {d + '_bemf': dict(DRIVES[d], observer='bemf_obsv_ipm') for d in ('1', '2', '1_sic', '2_sic')}
+IGBT = ('1', '2', '1_bemf', '2_bemf')                               # those with the injection
 failed = []
 
 
@@ -57,26 +62,40 @@ def first(steps, state):
     return next((t for t, k in steps if k == state), np.nan)
 
 
+def never_lost(steps, r):
+    return r['fault'] == 0 and steps[-1][1] == drive.CLOSED and drive.PAUSE not in [k for _, k in steps]
+
+
 # the cases of setup_param.m; speeds in r/min
 S2 = np.sqrt(2)
-CASES = {'rest': dict(t_end=22.0),
-         'wind': dict(t_end=20.0, n0=-3.0, n_wind=-3.0),
+CASES = {'rest': dict(t_end=16.0),
+         'wind': dict(t_end=18.0, n0=-3.0, n_wind=-3.0),
          'coast': dict(t_end=12.0, n0=7.5, n_wind=15*S2),
          'dip': dict(t_end=6.0, n0=14.25, dip=(2.0, 3.0), inverter=dict(p_back=0.0),
                      source=dict(back=0, r=machines.SOURCE['r'] + 1e-3, vf=0.6)),           # the diode of the model: 1 mohm, 0.6 V
          'slow_down': dict(t_end=10.0, n0=14.25, n_wind=15.0, change=(2.5, 7.5)),
-         'stop': dict(t_end=8.0, n0=3.0, n_wind=15.0, n_ref=0.0)}
+         'stop': dict(t_end=8.0, n0=3.0, n_wind=15.0, n_ref=0.0),
+         'resistance': dict(t_end=10.0, n0=15.0, n_wind=15*S2, data=dict(rs=0.5), set_=dict(k_psi=0.7, w_chi=120.0))}
+
+
+def case(d, name):
+    """arguments of drive.run(); the start with the imposed current takes longer"""
+    a = {**DRIVES[d], **CASES[name]}
+    if 'start' in DRIVES[d]:
+        a['t_end'] += {'rest': 6.0, 'wind': 2.0}.get(name, 0.0)
+    return a
 
 
 # --------------------------------------------------------------------------------------------------------------- files
-def matlab(case, version, modules='igbt', start='injection'):
+def matlab(case, version, modules='igbt', start='injection', observer='psm_obsv'):
     """The numbers of setup_param.m: its assignments are plain arithmetic, evaluated here without MATLAB"""
     text = re.sub(r'\.\.\.\s*\n\s*', ' ', (FOLDER/'setup_param.m').read_text())
     main, tail = text.split('function s = settings')
     param = SimpleNamespace(**{k: SimpleNamespace() for k in 'sim time motor load source dclink inv meas ctrl'.split()})
     s = SimpleNamespace()
     names = dict(param=param, s=s, rpm=np.pi/30, pi=np.pi, sqrt=np.sqrt, min=min, double=float, strcmp=lambda a, b: a == b, case_name=case,
-                 version=version, modules=modules, start=start, m=param.motor, v=param.inv)
+                 version=version, modules=modules, start=start, observer=observer, m=param.motor, v=param.inv)
+    change = {}
 
     def value(x):
         x = x.replace('^', '**')
@@ -91,11 +110,13 @@ def matlab(case, version, modules='igbt', start='injection'):
             names[q[1]] = lambda k, x=value(q[2]): x[k - 1]
         elif q := re.match(r'\s*param\.ctrl\.settings = settings\((.*)\);', line):
             names.update(zip(re.match(r'\((.*)\)', tail)[1].split(', '), eval('(%s)' % q[1], names)))
-        elif (q := re.match(r"\s*param\.(\w+)\.(\w+) = ([^;'{]+);", line)) and 'settings' not in line:
+        elif q := re.match(r'\s*param\.ctrl\.settings\.(\w+) = ([^;]+);', line):
+            change[q[1]] = value(q[2])
+        elif (q := re.match(r"\s*param\.(\w+)\.(\w+) = ((?:[^;'{]|'\w+')+);", line)) and 'settings' not in line:
             setattr(getattr(param, q[1]), q[2], value(q[3]))
     order = []
     for k, x in re.findall(r'^\s+s\.(\w+) = ([^;]+);', tail, re.M):
-        setattr(s, k, value(x))
+        setattr(s, k, change.get(k, value(x)))
         order.append(k)
     return param, s, order
 
@@ -132,14 +153,17 @@ def part_files():
              [t[k] for k in 'p_nom n_nom j t_brk t_c w_brk'.split()])
         and same([p.source.u_dc, p.source.R, p.source.L, p.dclink.C, p.dclink.u_0], [q[k] for k in 'u r l c u0'.split()])
         and same([x.i_lsb, x.i_noise, x.i_gain[0], *x.i_offset], [b['lsb'], b['noise'], b['gain'], *b['off']]))
-    for k, a in CASES.items():
-        p, _, _ = matlab(k, 1)
+    for d, k in [('1', k) for k in CASES] + [('1_imposed', 'rest'), ('1_imposed', 'wind')]:
+        p, s, order = matlab(k, **DRIVES[d])
+        a = case(d, k)
         dip, change = a.get('dip', (1e3, 1e3)), a.get('change', (1e3, a.get('n_ref', 15.0)))
-        chk('case %s: setup_param.m = CASES of this file' % k, same(
+        c = drive.settings(**DRIVES[d], **a.get('set_', {}))
+        chk('%s, case %s: setup_param.m = CASES of this file' % (d, k), same(
             [p.sim.t_end, p.sim.n_0, p.load.n_wind, p.ctrl.n_ref, p.source.dip_from, p.source.dip_to, p.ctrl.t_ref2, p.ctrl.n_ref2, p.inv.p_back,
-             p.source.R_beside < 1],
+             p.source.R_beside < 1, p.motor.data[3]/p.motor.Rs],
             [a['t_end'], a.get('n0', 0.0), a.get('n_wind', 0.0), a.get('n_ref', 15.0), *dip, *change, a.get('inverter', i)['p_back'],
-             a.get('source', q)['back']]))
+             a.get('source', q)['back'], a.get('data', {}).get('rs', 1.0)])
+            and same([getattr(s, x) for x in order], [getattr(c, x) for x in order]))
 
 
 # ------------------------------------------------------------------------------------------------------------ observer
@@ -199,7 +223,7 @@ def part_observer():
 # --------------------------------------------------------------------------------------------------------------- cases
 def case_run(a):
     d, name = a
-    s, steps, r = drive.run(**DRIVES[d], **CASES[name])
+    s, steps, r = drive.run(**case(d, name))
     on = s['state'] == drive.CLOSED
     end = s['t'] > s['t'][-1] - 0.5
     return first(steps, drive.CLOSED), s['n'][-1], s['n_hat'][-1], s['te'][end].mean(), np.abs(s['dang'][on]).max(), \
@@ -210,14 +234,14 @@ def case_run(a):
 def part_cases(pool, drives):
     print('cases: those of setup_param.m; n in r/min, torque in kNm, error of the angle of the magnets in degrees. With the imposed current')
     print('  only the cases in which it matters')
-    print('  %-9s %-9s | %6s | %16s | %6s | %15s | %6s | %9s | %s' % (
+    print('  %-10s %-10s | %6s | %16s | %6s | %15s | %6s | %9s | %s' % (
         'drive', 'case', 'closed', 'speed at the end', 'torque', 'angle error', 'peak', 'DC link', 'states'))
-    print('  %-9s %-9s | %6s | %7s %8s | %6s | %7s %7s | %6s | %9s |' % (
+    print('  %-10s %-10s | %6s | %7s %8s | %6s | %7s %7s | %6s | %9s |' % (
         '', '', '[s]', 'real', 'estim.', 'at end', 'largest', 'at end', '[A]', '[V]'))
     jobs = [(d, k) for d in drives for k in CASES if 'start' not in DRIVES[d] or k in ('rest', 'wind', 'stop')]
     out = pool.map(case_run, jobs, chunksize=1)
     for (d, k), x in zip(jobs, out):
-        print('  %-9s %-9s | %6.2f | %7.2f %8.2f | %6.0f | %7.1f %7.1f | %6.0f | %4.0f-%4.0f | %s' % (d, k, *x[:9], ' '.join(x[10])))
+        print('  %-10s %-10s | %6.2f | %7.2f %8.2f | %6.0f | %7.1f %7.1f | %6.0f | %4.0f-%4.0f | %s' % (d, k, *x[:9], ' '.join(x[10])))
     chk('closed loop at the end, no fault', all(x[9] for x in out))
     chk('largest error of the angle [deg]', max(x[4] for x in out) < 10, '%.1f' % max(x[4] for x in out))
     chk('largest current [A], limit of the control 568', max(x[6] for x in out) < 600, '%.0f' % max(x[6] for x in out))
@@ -242,15 +266,15 @@ def start(a):
 def part_starts(pool, drives):
     speeds = (-0.6, -0.3, -0.1, -0.05, -0.03, 0.0, 0.03, 0.05, 0.1, 0.2, 0.5, 1.0, 1.2)
     print('starts: from %d speeds, each with 4 or 8 positions of the rotor' % len(speeds))
-    print('  %-9s %6s | %7s | %16s | %22s | %7s | %7s' % ('drive', 'speed', 'good', 'loop closed [s]', 'largest angle err. [deg]', 'peak', 'DC link'))
-    print('  %-9s %6s | %7s | %7s %8s | %13s %10s | %7s | %7s' % ('', '[pu]', '', 'from', 'to', 'after closing', 'at the end', '[A]', '[V]'))
+    print('  %-10s %6s | %7s | %16s | %22s | %7s | %7s' % ('drive', 'speed', 'good', 'loop closed [s]', 'largest angle err. [deg]', 'peak', 'DC link'))
+    print('  %-10s %6s | %7s | %7s %8s | %13s %10s | %7s | %7s' % ('', '[pu]', '', 'from', 'to', 'after closing', 'at the end', '[A]', '[V]'))
     jobs = {(d, v): [(d, v, k*2*np.pi/n + 0.1, k + 1) for k in range(n)] for d in drives for n in [4 if '_' in d else 8] for v in speeds}
     r = iter(pool.map(start, sum(jobs.values(), []), chunksize=2))
     all_ = []
     for (d, v), q in jobs.items():
         x = np.array([next(r) for _ in q], float)
         all_ += [x]
-        print('  %-9s %6.2f | %3d/%3d | %7.2f %8.2f | %13.1f %10.1f | %7.0f | %7.0f' % (
+        print('  %-10s %6.2f | %3d/%3d | %7.2f %8.2f | %13.1f %10.1f | %7.0f | %7.0f' % (
             d, v, x[:, 0].sum(), len(x), x[:, 1].min(), x[:, 1].max(), x[:, 2].max(), x[:, 3].max(), x[:, 4].max(), x[:, 5].max()))
     x = np.concatenate(all_)
     chk('all arrive', x[:, 0].all(), '%d of %d' % (x[:, 0].sum(), len(x)))
@@ -259,7 +283,7 @@ def part_starts(pool, drives):
 
 
 # ----------------------------------------------------------------------------------------------------------------- low
-LOW = {'from 4.5 to -4.5 r/min': dict(n_ref=4.5, change=(5.0, -4.5), t_end=12.0),
+LOW = {'from 4.5 to -4.5 r/min': dict(n_ref=4.5, change=(5.0, -4.5), t_end=18.0),
        'zero, wind 15 r/min (rated torque)': dict(n_ref=0.0, n_wind=15.0), 'zero, wind -15 r/min': dict(n_ref=0.0, n_wind=-15.0),
        '0.75 r/min, wind -12 r/min': dict(n_ref=0.75, n_wind=-12.0), '0.75 r/min, wind 15 r/min': dict(n_ref=0.75, n_wind=15.0),
        '2.25 r/min, wind 15 r/min': dict(n_ref=2.25, n_wind=15.0), '2.25 r/min, wind -12 r/min': dict(n_ref=2.25, n_wind=-12.0)}
@@ -270,19 +294,21 @@ def low_run(a):
     s, steps, r = drive.run(**DRIVES[d], **{'t_end': 12.0, **LOW[name]})
     on = s['state'] == drive.CLOSED
     end = s['t'] > s['t'][-1] - 1
-    return r['fault'] == 0 and drive.PAUSE not in [k for _, k in steps], s['n'][end].mean(), s['te'][end].mean(), \
+    return never_lost(steps, r), s['n'][end].mean(), s['te'][end].mean(), \
         np.abs(s['dang'][on]).max(), np.abs(s['dang'][end]).max(), r['i_peak'], np.abs((s['n'] - s['n_hat'])[on]).max()
 
 
 def part_low(pool, drives):
     print('low: with the injection near zero speed, from rest; the injection is on below 3.3 r/min')
-    print('  %-9s %-36s | %8s %8s | %17s | %11s | %7s' % (
+    print('  %-10s %-36s | %8s %8s | %17s | %11s | %7s' % (
         'drive', 'reference and wind', 'speed', 'torque', 'angle error [deg]', 'speed error', 'peak'))
-    print('  %-9s %-36s | %8s %8s | %8s %8s | %11s | %7s' % ('', '', '[r/min]', '[kNm]', 'largest', 'at end', '[r/min]', '[A]'))
+    print('  %-10s %-36s | %8s %8s | %8s %8s | %11s | %7s' % ('', '', '[r/min]', '[kNm]', 'largest', 'at end', '[r/min]', '[A]'))
     jobs = [(d, k) for d in drives if 'start' not in DRIVES[d] for k in LOW]
+    if not jobs:
+        return
     out = pool.map(low_run, jobs, chunksize=1)
     for (d, k), x in zip(jobs, out):
-        print('  %-9s %-36s | %8.3f %8.0f | %8.1f %8.1f | %11.2f | %7.0f' % (d, k, *x[1:5], x[6], x[5]))
+        print('  %-10s %-36s | %8.3f %8.0f | %8.1f %8.1f | %11.2f | %7.0f' % (d, k, *x[1:5], x[6], x[5]))
     goal = [LOW[k].get('change', (0, LOW[k]['n_ref']))[1] for _, k in jobs]
     chk('speed at the end, never lost', all(x[0] and abs(x[1] - n) < 0.15 for x, n in zip(out, goal)))
     chk('largest error of the angle [deg]', max(x[3] for x in out) < 10, '%.1f' % max(x[3] for x in out))
@@ -303,14 +329,16 @@ def saliency_run(a):
 def part_saliency(pool, drives):
     print('saliency: version 1 with the injection, the real Ld and Lq are closer than the control believes (Ld/Lq = 0.74). Start from rest,')
     print('  then 0.75 r/min with the rated torque, 8 positions of the rotor')
-    print('  %-9s %8s %8s %8s | %5s | %24s' % ('drive', 'real Ld', 'real Lq', 'Ld/Lq', 'good', 'largest angle error [deg]'))
+    print('  %-10s %8s %8s %8s | %5s | %24s' % ('drive', 'real Ld', 'real Lq', 'Ld/Lq', 'good', 'largest angle error [deg]'))
     m = machines.machine(1)
     factors = ((1.0, 1.0), (1.0, 0.87), (1.1, 0.95), (1.1, 0.88), (1.1, 0.85), (1.1, 0.82))
-    jobs = [(d, x) for d in drives if d in ('1', '1_sic') for x in factors]
+    jobs = [(d, x) for d in drives if DRIVES[d]['version'] == 1 and 'start' not in DRIVES[d] for x in factors]
+    if not jobs:
+        return
     out = np.array(pool.map(saliency_run, [(*j, k) for j in jobs for k in range(8)], chunksize=1), float).reshape(-1, 8, 2)
     for (d, (ld, lq)), x in zip(jobs, out):
         ratio = ld*m['ld']/(lq*m['lq'])
-        print('  %-9s %6.0f %% %6.0f %% %8.2f | %d / 8 | %24.1f' % (d, 100*ld, 100*lq, ratio, x[:, 0].sum(), x[:, 1].max()))
+        print('  %-10s %6.0f %% %6.0f %% %8.2f | %d / 8 | %24.1f' % (d, 100*ld, 100*lq, ratio, x[:, 0].sum(), x[:, 1].max()))
         if ratio < 0.9:
             chk('%s, Ld/Lq %.2f: all good' % (d, ratio), x[:, 0].all())
 
@@ -326,22 +354,24 @@ def speed_run(a):
     w = (n/15)**2 - te                                          # torque of the wind
     s, steps, r = drive.run(**DRIVES[d], t_end=9.0, n0=n, n_ref=n, n_wind=15*np.sign(w)*np.sqrt(abs(w)), **more)
     end = s['t'] > 8.0
-    steady = r['fault'] == 0 and len(steps) == 3 and np.ptp((s['n_hat'] - s['n'])[end]) < 0.1
+    steady = never_lost(steps, r) and np.ptp((s['n_hat'] - s['n'])[end]) < 0.1
     return steady, 100*(s['n_adapt'] - s['n'])[end].mean()/n, 100*(s['n_hat'] - s['n'])[end].mean()/n
 
 
 def part_speed(pool, drives):
-    print('speed: steady error in % of the real speed, rated torque: of the state w_hat of the observer alone and, in brackets, of the'
-          '\n  speed that the control uses, w_hat + x0')
+    print('speed: steady error in % of the real speed, rated torque: of the state w_hat of psm_obsv alone and, in brackets, of the speed'
+          '\n  that the control uses, w_hat + x0. bemf_obsv_ipm has only one speed')
     points = ((15.0, 1.0), (15.0, -1.0), (3.75, 1.0), (3.75, -1.0))
     believed = {**{k: dict(data=x) for k, x in WRONG.items()}, 'rs -50 %': dict(data=dict(rs=0.5)), 'dead time 0': dict(inverter=dict(t_dead=0.0))}
     text = lambda x: '%6.2f (%6.3f)' % tuple(x[1:]) if x[0] else 'not stable'
-    print('  %-9s %-14s | %s' % ('drive', 'believed', ' | '.join('%15s' % x for x in (
+    print('  %-10s %-14s | %s' % ('drive', 'believed', ' | '.join('%15s' % x for x in (
         '15 r/min, motor', '15, generator', '3.75, motor', '3.75, generator'))))
-    jobs = [(d, k, *q) for d in drives if '_' not in d for k in believed for q in points]
+    jobs = [(d, k, *q) for d in drives if d in IGBT for k in believed for q in points]
+    if not jobs:
+        return
     out = np.array(pool.map(speed_run, [(d, *q, believed[k]) for d, k, *q in jobs], chunksize=1), float).reshape(-1, len(points), 3)
     for (d, k, *_), x in zip(jobs[::len(points)], out):
-        print('  %-9s %-14s | %s' % (d, k, ' | '.join('%15s' % text(y) for y in x)))
+        print('  %-10s %-14s | %s' % (d, k, ' | '.join('%15s' % text(y) for y in x)))
     largest = np.abs(out[:, :, 2]).max()
     chk('speed that the control uses: largest error [%]', out[:, :, 0].all() and largest < 0.1, '%.3f' % largest)
     print('  other gains of the observer: version 1, generator at 15 r/min, the control believes half of the resistance')
@@ -367,19 +397,21 @@ def lost_run(a):
 def part_lost(pool, drives):
     torques = (0.2, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
     print('lost: the source disappears while the machine is a generator: largest voltage of the DC link [V], without brake chopper')
-    print('  %-9s %-9s | %s' % ('drive', 'torque', ' '.join('%5.1f' % x for x in torques)))
+    print('  %-10s %-10s | %s' % ('drive', 'torque', ' '.join('%5.1f' % x for x in torques)))
     jobs = [(d, n, x) for d in drives if 'start' not in DRIVES[d] for n in (15.0, 9.0, 4.5) for x in torques]
+    if not jobs:
+        return
     out = np.reshape(pool.map(lost_run, jobs, chunksize=1), (-1, len(torques)))
     for (d, n, _), x in zip(jobs[::len(torques)], out):
-        print('  %-9s %4.1f r/min | %s' % (d, n, ' '.join('fault' if np.isnan(y) else '%5.0f' % y for y in x)))
+        print('  %-10s %4.1f r/min | %s' % (d, n, ' '.join('fault' if np.isnan(y) else '%5.0f' % y for y in x)))
     chk('no fault up to half of the rated torque', not np.isnan(out[:, :3]).any())
 
 
 # -------------------------------------------------------------------------------------------------------------- listen
 def listen_once(a):
-    v, k = a
+    imposed, v, k = a
     g = np.random.default_rng([int(1e4 + 1e3*v), k])
-    d = ('1', '2', '1_sic', '2_sic')[k % 4]
+    d = '1_imposed' if imposed else ('1', '2', '1_sic', '2_sic')[k % 4]
     s, steps, r = drive.run(**DRIVES[d], t_end=1.75, n0=15*v, theta0=g.uniform(-np.pi, np.pi), seed=k + 1, n_out=4, **circuit(g, d))
     j = np.flatnonzero(s['state'] == drive.LISTEN)[-1]
     x = r['listen']
@@ -387,23 +419,28 @@ def listen_once(a):
 
 
 def part_listen(pool, runs):
-    print('listen: speed and flux of the rotor before the start, %d runs for each speed: the two versions, IGBT and SiC, circuit as in the'
-          '\n  part random' % runs)
-    print('  %6s | %16s | %22s | %15s | %8s | %14s | %s' % (
-        'start', 'speed at the end', 'error of the speed', 'quality', 'turning', 'flux/true', 'time [s]'))
-    speeds = (-1.0, -0.5, -0.2, -0.1, -0.05, -0.02, 0.0, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 1.2)
-    r = np.array(pool.map(listen_once, [(v, k) for v in speeds for k in range(runs)], chunksize=8)).reshape(len(speeds), runs, -1)
-    for v, x in zip(speeds, r):
-        seen = x[:, 3] != 0
-        e = (x[:, 1] - x[:, 0])[seen] if seen.any() else np.array([np.nan])
-        psi = x[x[:, 4] > 0, 4]
-        print('  %6.2f | %7.3f %8.3f | %10.4f %11.4f | %7.2f %7.2f | %4d/%3d | %s | %.2f' % (
-            v, x[:, 0].min(), x[:, 0].max(), e.min(), e.max(), x[:, 2].min(), np.median(x[:, 2]), seen.sum(), runs,
-            '%6.3f %7.3f' % (psi.min(), psi.max()) if psi.size else '%14s' % '', x[:, 5].max()))
-    fast = np.abs(np.array(speeds)) >= 0.05
-    chk('from 0.05 pu on: seen, with the right speed (the mean of the time: the rotor slows down)', np.all(r[fast][:, :, 3] != 0)
-        and np.abs(r[fast][:, :, 1] - r[fast][:, :, 0]).max() < 0.05)
-    chk('a rotor at rest is never taken as turning', np.all(r[list(speeds).index(0.0)][:, 3] == 0))
+    print('listen: speed and flux of the rotor before the start with psm_obsv, %d runs for each speed, circuit as in the part random' % runs)
+    speeds = np.array((-1.0, -0.5, -0.2, -0.1, -0.05, -0.02, 0.0, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 1.2))
+    for imposed in (1, 0):
+        print('  before the %s' % ('imposed current, version 1' if imposed else
+                                  'injection, the two versions, IGBT and SiC: a slow rotor is left to the injection after 0.3 s'))
+        print('  %6s | %16s | %22s | %15s | %8s | %14s | %s' % (
+            'start', 'speed at the end', 'error of the speed', 'quality', 'turning', 'flux/true', 'time [s]'))
+        r = np.array(pool.map(listen_once, [(imposed, v, k) for v in speeds for k in range(runs)], chunksize=8)).reshape(len(speeds), runs, -1)
+        for v, x in zip(speeds, r):
+            seen = x[:, 3] != 0
+            e = (x[:, 1] - x[:, 0])[seen] if seen.any() else np.array([np.nan])
+            psi = x[x[:, 4] > 0, 4]
+            print('  %6.2f | %7.3f %8.3f | %10.4f %11.4f | %7.2f %7.2f | %4d/%3d | %s | %.2f' % (
+                v, x[:, 0].min(), x[:, 0].max(), e.min(), e.max(), x[:, 2].min(), np.median(x[:, 2]), seen.sum(), runs,
+                '%6.3f %7.3f' % (psi.min(), psi.max()) if psi.size else '%14s' % '', x[:, 5].max()))
+        low = 0.05 if imposed else 0.5
+        fast = r[np.abs(speeds) >= low]
+        chk('from %.2f pu on: seen, with the right speed (the mean of the time: the rotor slows down)' % low,
+            np.all(fast[:, :, 3] != 0) and np.abs(fast[:, :, 1] - fast[:, :, 0]).max() < 0.05)
+        slow = r[np.abs(speeds) <= (0.0 if imposed else 0.1)]
+        chk('a rotor at rest is never taken as turning' if imposed else 'up to 0.1 pu: left to the injection in time, in between either way',
+            np.all(slow[:, :, 3] == 0) and (imposed or slow[:, :, 5].max() < 0.3))
 
 
 # ---------------------------------------------------------------------------------------------------------------- data
@@ -413,21 +450,23 @@ def believed(a):
         return False, 0, 0
     s, steps, r = drive.run(**DRIVES[d], t_end=6.0, n0=max(n, 3.0), n_ref=n, n_wind=n_wind, data=change)
     end = s['t'] > 5.0
-    return r['fault'] == 0 and len(steps) == 3, s['dang'][end].mean(), (s['n_hat'] - s['n'])[end].mean()
+    return never_lost(steps, r), s['dang'][end].mean(), (s['n_hat'] - s['n'])[end].mean()
 
 
 def part_data(pool, drives):
     print('data: the control believes values of the machine that are wrong; error of the angle in degrees after 6 s, without wind and with'
           '\n  the wind that gives the rated torque to the generator; in brackets the error of the speed in r/min')
     points = ((15.0, 0.0), (15.0, 15*S2), (4.5, 0.0), (4.5, 15*np.sqrt(0.09 + 1.0)), (0.0, 15.0))
-    print('  %-9s %-14s | %s' % ('drive', 'believed', ' | '.join(
+    print('  %-10s %-14s | %s' % ('drive', 'believed', ' | '.join(
         '%16s' % x for x in ('15 r/min, motor', '15, generator', '4.5, no load', '4.5, generator', '0, rated torque'))))
     m = machines.machine(1)
-    rows = [(d, k, x) for d in drives if '_' not in d for k, x in WRONG.items()] + \
+    rows = [(d, k, x) for d in drives if d in IGBT for k, x in WRONG.items()] + \
         [(d, 'ld = lq', dict(ld=m['lq']/m['ld'])) for d in drives if d == '1_imposed']
+    if not rows:
+        return
     out = np.array(pool.map(believed, [(d, x, *q) for d, _, x in rows for q in points], chunksize=1), float).reshape(-1, len(points), 3)
     for (d, k, _), x in zip(rows, out):
-        print('  %-9s %-14s | %s' % (d, k, ' | '.join('%7.1f (%6.3f)' % tuple(y[1:]) if y[0] else '%16s' % '-' for y in x)))
+        print('  %-10s %-14s | %s' % (d, k, ' | '.join('%7.1f (%6.3f)' % tuple(y[1:]) if y[0] else '%16s' % '-' for y in x)))
     used = out.copy()
     for (d, *_), x in zip(rows, used):
         if 'start' in DRIVES[d]:                                # the imposed current does not hold zero speed
@@ -441,17 +480,17 @@ def warm_run(a):
     d, n_low, n_wind = a
     s, steps, r = drive.run(**DRIVES[d], t_end=14.0, n0=7.5, n_ref=7.5, n_wind=n_wind, warm=(2.0, 1.39, 0.9), change=(3.0, n_low))
     end = s['t'] > 13.0
-    return r['fault'] == 0 and len(steps) == 3, s['n'][end].mean(), (s['n_hat'] - s['n'])[end].mean(), s['dang'][end].mean(), \
+    return never_lost(steps, r), s['n'][end].mean(), (s['n_hat'] - s['n'])[end].mean(), s['dang'][end].mean(), \
         np.abs(s['dang'][s['t'] > 2.0]).max()
 
 
 def part_warm(pool, drives):
     print('warm: resistance 1.39 times larger and flux 10 % smaller (+100 K) from one sample to the next at 7.5 r/min, then a low speed')
-    print('  %-9s %7s %7s | %5s | %9s %12s | %13s %9s' % ('drive', 'speed', 'wind', 'good', 'real', 'error', 'angle at end', 'largest'))
+    print('  %-10s %7s %7s | %5s | %9s %12s | %13s %9s' % ('drive', 'speed', 'wind', 'good', 'real', 'error', 'angle at end', 'largest'))
     jobs = [(d, n, w) for d in drives for n in (3.0, 1.5) for w in (0.0, 12.0)]
     out = pool.map(warm_run, jobs, chunksize=1)
     for j, x in zip(jobs, out):
-        print('  %-9s %7.1f %7.1f | %5s | %9.3f %12.3f | %13.1f %9.1f' % (*j, 'yes' if x[0] else 'no', *x[1:]))
+        print('  %-10s %7.1f %7.1f | %5s | %9.3f %12.3f | %13.1f %9.1f' % (*j, 'yes' if x[0] else 'no', *x[1:]))
     chk('holds the speed', all(x[0] and abs(x[1] - j[1]) < 0.3 for j, x in zip(jobs, out)))
     chk('largest error of the angle [deg]', max(x[4] for x in out) < 25, '%.1f' % max(x[4] for x in out))
 
@@ -524,15 +563,15 @@ def part_random(pool, drives, runs, kinds):
     print('  Ld 0.85 to 1.1, Lq 0.8 to 1.1 (with the injection Ld/Lq not above 0.9), flux 0.9 to 1.02; dead time that the control believes')
     print('  0.6 to 1.1 of the real one; inertia 0.5 to 2 times, breakaway torque 1 to 20 kNm, DC source 1020 to 1100 V, drop of the')
     print('  modules, noise 0.5 to 2 A rms, offsets to 1.5 A and gain of the sensors, position of the rotor')
-    print('  %-9s %-48s | %8s %9s %8s %8s %8s %8s' % ('drive', 'run', 'arrived', 'at the', 'largest', 'angle', 'speed', 'DC link'))
-    print('  %-9s %-48s | %8s %9s %8s %8s %8s %8s' % ('', '', '', 'first try', 'cur. [A]', '[deg]', '[r/min]', '[V]'))
+    print('  %-10s %-48s | %8s %9s %8s %8s %8s %8s' % ('drive', 'run', 'arrived', 'at the', 'largest', 'angle', 'speed', 'DC link'))
+    print('  %-10s %-48s | %8s %9s %8s %8s %8s %8s' % ('', '', '', 'first try', 'cur. [A]', '[deg]', '[r/min]', '[V]'))
     for kind in kinds:
         which = [d for d in drives if 'start' not in DRIVES[d] or kind in ('rest', 'wind', 'restart')]
         out = pool.map(random_run, [(kind, d, k) for d in which for k in range(runs)], chunksize=2)
         for q, d in enumerate(which):
             r = out[q*runs:(q + 1)*runs]
             n, once = sum(x[0] for x in r), sum(x[1] for x in r)
-            print('  %-9s %-48s | %4d/%3d %5d/%3d %8.0f %8.1f %8.3f %8.0f' % (d, KINDS[kind], n, runs, once, runs, max(x[2] for x in r),
+            print('  %-10s %-48s | %4d/%3d %5d/%3d %8.0f %8.1f %8.3f %8.0f' % (d, KINDS[kind], n, runs, once, runs, max(x[2] for x in r),
                                                                             max(x[3] for x in r), max(x[4] for x in r), max(x[5] for x in r)))
             for x in r:
                 if not x[1]:
@@ -554,9 +593,9 @@ def part_simulink(pool, drives):
     if not files:
         print('  no results/*.csv: run run_cases.m')
         return
-    print('  %-9s %-9s | %-15s | %-15s | %-16s | %-15s | %-15s | %-17s' % ('drive', 'case', 'loop closed [s]', 'speed diff. max', 'speed at the end',
+    print('  %-10s %-10s | %-15s | %-15s | %-16s | %-15s | %-15s | %-17s' % ('drive', 'case', 'loop closed [s]', 'speed diff. max', 'speed at the end',
                                                                           'angle error end', 'peak current', 'DC link Sim. [V]'))
-    print('  %-9s %-9s | %7s %7s | %7s %7s | %7s %8s | %7s %7s | %7s %7s |' % ('', '', 'Sim.', 'here', 'before', 'after', 'Sim.', 'here', 'Sim.',
+    print('  %-10s %-10s | %7s %7s | %7s %7s | %7s %8s | %7s %7s | %7s %7s |' % ('', '', 'Sim.', 'here', 'before', 'after', 'Sim.', 'here', 'Sim.',
                                                                               'here', 'Sim.', 'here'))
     here = pool.map(simulated, [(d, k) for d, k, _ in files], chunksize=1)
     for (d, k, file), s in zip(files, here):
@@ -568,7 +607,7 @@ def part_simulink(pool, drives):
         before = np.abs(np.interp(t, x['t'], x['n']) - np.interp(t, s['t'], s['n'])).max()
         t = np.arange(0, min(x['t'][-1] - cx, s['t'][-1] - cs), 0.02)
         after = np.abs(np.interp(t + cx, x['t'], x['n']) - np.interp(t + cs, s['t'], s['n'])).max()
-        print('  %-9s %-9s | %7.2f %7.2f | %7.3f %7.3f | %7.2f %8.2f | %7.1f %7.1f | %7.0f %7.0f | %6.0f to %4.0f' % (
+        print('  %-10s %-10s | %7.2f %7.2f | %7.3f %7.3f | %7.2f %8.2f | %7.1f %7.1f | %7.0f %7.0f | %6.0f to %4.0f' % (
             d, k, cx, cs, before, after, x['n'][-1], s['n'][-1], x['angle_error'][-1], s['dang'][-1], x['i'].max(), s['i'].max(),
             x['u_dc'].min(), x['u_dc'].max()))
         chk('%s, %s: closed loop at the end, same speed, angle error, current, DC link' % (d, k),
@@ -578,7 +617,7 @@ def part_simulink(pool, drives):
 
 def simulated(a):
     d, name = a
-    return drive.run(**DRIVES[d], **CASES[name])[0]
+    return drive.run(**case(d, name))[0]
 
 
 if __name__ == '__main__':

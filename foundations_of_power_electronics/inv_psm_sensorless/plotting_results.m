@@ -11,14 +11,18 @@ angle_error(~seen) = NaN;
 current = sqrt(2/3*(column('i_u').^2 + column('i_v').^2 + column('i_w').^2));
 
 figure('Color', 'w', 'Units', 'centimeters', 'Position', [2 2 16 22]);
+speeds = {column('n'), 'real'; column('n_hat'), 'estimated'; column('n_ref'), 'reference'};
+if strcmp(param.sim.observer, 'psm_obsv')
+    speeds(4, :) = {column('n_adapt'), 'state of psm\_obsv alone'};
+end
 panels = {
-    'speed [r/min]',      {column('n'), 'real'; column('n_hat'), 'estimated'; column('n_ref'), 'reference'}
+    'speed [r/min]',      speeds
     'angle error [deg]',  {angle_error, 'estimated - real'}
     'torque [N m]',       {column('tau_m'), 'machine'; column('tau_load'), 'turbine'}
     'current [A]',        {current, 'amplitude'}};
-markers = {'o', 's', '^'};
-faces = {'w', 'k', 'w'};
-styles = {'-', '-', '--'};
+markers = {'o', 's', '^', 'd'};
+faces = {'w', 'k', 'w', 'k'};
+styles = {'-', '-', '--', ':'};
 fine = 1:8:numel(t);
 for k = 1:size(panels, 1)
     subplot(size(panels, 1), 1, k);
@@ -43,8 +47,8 @@ for k = 1:size(panels, 1)
         legend(h, curves(:, 2), 'Location', 'best', 'Box', 'off');
     end
     if k == 1
-        title(sprintf('%s, %s, %s, case %s', param.motor.name, param.sim.modules, param.sim.start, strrep(param.sim.case, '_', ' ')), ...
-            'FontWeight', 'normal');
+        title(sprintf('%s, %s, %s, %s, case %s', param.motor.name, param.sim.modules, param.sim.start, ...
+            strrep(param.sim.observer, '_', '\_'), strrep(param.sim.case, '_', ' ')), 'FontWeight', 'normal');
     end
 end
 xlabel('time [s]');

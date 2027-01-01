@@ -14,47 +14,42 @@ void psm_inject_init(PSM_INJECT_T *x, const PSM_PAR *p, float u, float f, float 
 	psm_inject_start(x, psm_vec(0.0f, 0.0f));
 }
 
-void psm_inject_start(PSM_INJECT_T *x, PSM_VEC idq)
+void psm_inject_start(PSM_INJECT_T *x, PSM_VEC i)
 {
 	int k;
 
 	for (k = 0; k < PSM_INJECT_SIZE; k++) {
-		x->i[k] = idq;
+		x->i[k] = i;
 		x->e[k] = 0.0f;
 	}
-	x->i_sum = psm_scale(idq, (float)x->size);
-	x->i_new = psm_vec(0.0f, 0.0f);
+	x->i_sum = psm_scale(i, (float)x->size);
+	x->i_new = x->mean = psm_vec(0.0f, 0.0f);
 	x->e_sum = x->e_new = 0.0f;
-	x->mean = idq;
 	x->delta = x->level = 0.0f;
+	x->sign = 1.0f;
 	x->n = 0;
 }
 
 void psm_inject_turn(PSM_INJECT_T *x)
 {
-	int k;
-
-	/* the currents change their sign, the error of the angle does not */
-	for (k = 0; k < PSM_INJECT_SIZE; k++)
-		x->i[k] = psm_scale(x->i[k], -1.0f);
-	x->i_sum = psm_scale(x->i_sum, -1.0f);
-	x->i_new = psm_scale(x->i_new, -1.0f);
 	x->mean = psm_scale(x->mean, -1.0f);
+	x->sign = -x->sign;
 }
 
-float psm_inject_process(PSM_INJECT_T *x, PSM_VEC idq, int on)
+float psm_inject_process(PSM_INJECT_T *x, PSM_VEC i, PSM_VEC frame, int on)
 {
 	const int n = x->n;
 	const float phase = x->a*(float)n;
 	const float share = 1.0f/(float)x->size;
+	const PSM_VEC idq = psm_mulc(i, frame);
 	float e;
 
-	x->i_sum = psm_add(x->i_sum, psm_sub(idq, x->i[n]));
-	x->i_new = psm_add(x->i_new, idq);
-	x->i[n] = idq;
-	x->mean = psm_scale(x->i_sum, share);
+	x->i_sum = psm_add(x->i_sum, psm_sub(i, x->i[n]));
+	x->i_new = psm_add(x->i_new, i);
+	x->i[n] = i;
+	x->mean = psm_scale(psm_mulc(x->i_sum, frame), share);
 
-	e = 2.0f*(idq.y - x->mean.y)*sinf(phase - 1.5f*x->a);
+	e = 2.0f*x->sign*(idq.y - x->mean.y)*sinf(phase - 1.5f*x->a);
 	x->e_sum += e - x->e[n];
 	x->e_new += e;
 	x->e[n] = e;
@@ -68,5 +63,5 @@ float psm_inject_process(PSM_INJECT_T *x, PSM_VEC idq, int on)
 		x->i_new = psm_vec(0.0f, 0.0f);
 		x->e_new = 0.0f;
 	}
-	return x->level*x->u*cosf(phase);
+	return x->sign*x->level*x->u*cosf(phase);
 }

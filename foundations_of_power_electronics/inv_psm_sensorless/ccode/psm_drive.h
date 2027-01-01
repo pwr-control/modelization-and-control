@@ -14,10 +14,14 @@
  *                 -> at rest                   -> ALIGN -> IMPOSED -> CLOSED
  *                 -> turns backwards           -> BRAKE -> IMPOSED -> CLOSED
  * Rotor lost or DC link too low                -> PAUSE -> LISTEN ...
+ *
+ * The observer is the adaptive one of psm_obsv.h (settings.observer = 0) or bemf_obsv_ipm of the library (1). The second has its own
+ * injection, and in INJECT its own way to find the magnets; the rest of the control is the same.
  */
 #ifndef _PSM_DRIVE_
 #define _PSM_DRIVE_
 
+#include <bemf_obsv_ipm.h>		/* of the library */
 #include <psm_inject.h>
 #include <psm_listen.h>
 #include <psm_machine.h>
@@ -70,6 +74,7 @@ typedef struct psm_settings_s {
 	float	i_max;			/* limit of the current, below that of the inverter */
 	float	i_weak;			/* largest current against the magnets when the voltage is not enough */
 	int		injection;		/* 1: start and low speed with the injection, 0: with the imposed current */
+	int		observer;		/* 0: psm_obsv, 1: bemf_obsv_ipm of the library, always with the injection */
 	/* imposed current */
 	float	i_start;		/* its amplitude */
 	float	t_align;		/* for the rotor to come to rest on the axis [s]: 0.6 to 3 times this value */
@@ -89,14 +94,18 @@ typedef struct psm_settings_s {
 	float	f_speed;		/* filter of the speed [Hz] */
 	float	ki_weak;		/* field weakening [1/s] */
 	float	u_margin;		/* share of the available voltage that the control uses */
-	/* observer */
+	/* observer psm_obsv */
 	float	w_i;			/* bandwidth of the current [rad/s] */
 	float	w_chi;			/* of the auxiliary variable [rad/s] */
 	float	w_gamma;		/* of the speed [rad/s] */
 	float	k_psi;			/* correction of the flux; the loop is stable below 0.74 (note) */
 	float	w_emf;			/* alignment of the frame on the back-EMF, natural frequency [rad/s] */
 	float	w_follow;		/* on the imposed current [rad/s] */
-	float	w_saliency;		/* on the injection [rad/s] */
+	float	w_saliency;		/* on the injection, for both observers [rad/s] */
+	/* observer bemf_obsv_ipm */
+	float	fb_p;			/* feedback of the flux */
+	float	fb_comp;		/* 1: the angle that fb_p adds is given back, 0: it is not */
+	float	w_pll;			/* poles of its PLL: this value and four times as much [rad/s] */
 	/* supervision */
 	float	quality;		/* smallest quality of the measured speed */
 	float	w_min;			/* below this speed the rotor is taken as still */
@@ -148,11 +157,12 @@ typedef struct psm_drive_s {
 	int				n_listen;
 	float			w_int;
 	float			id_weak;
-	float			u_hf;			/* voltage of the injection for this sample */
-	float			travel;			/* INJECT: angle turned by the rotor because of the push [rad] */
-	float			w_push;			/* INJECT: speed of the rotor before the push [pu] */
+	float			u_hf, u_hf1;	/* voltage of the injection for this sample, and in u1 */
+	float			travel;			/* INJECT: angle turned by the rotor during the push [rad] */
+	float			n_push;			/* INJECT: samples of the push; means of speed, back-EMF along q, their products */
+	float			mean_w, mean_e, mean_ww, mean_we;
 	/* signals */
-	PSM_VEC			i;				/* [pu] */
+	PSM_VEC			i, i1;			/* current at this sample and at the last one [pu] */
 	PSM_VEC			u1, u2;			/* voltage computed at the last sample (applied from this one) and before it [pu] */
 	float			u_lim;			/* voltage that the inverter can give [pu] */
 	float			u_mean;			/* the same without the ripple of the DC link */
@@ -161,8 +171,9 @@ typedef struct psm_drive_s {
 	int				pwm_on;
 	float			n_hat;			/* estimated speed [r/min] */
 	float			torque_hat;		/* [Nm] */
-	/* part with long arrays: at the end, so that the processor reaches the rest in one instruction */
+	/* parts with long arrays: at the end, so that the processor reaches the rest in one instruction */
 	PSM_INJECT_T	inject;
+	BEMF_OBSV_IPM	bemf;
 } psm_drive_t;
 #define PSM_DRIVE psm_drive_t
 

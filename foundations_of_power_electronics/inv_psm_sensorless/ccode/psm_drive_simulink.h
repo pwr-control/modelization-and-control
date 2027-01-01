@@ -15,6 +15,7 @@ typedef struct psm_drive_output_s {
 	float	fault;				/* psm_fault_e */
 	float	n_ref;				/* reference after the ramp [r/min] */
 	float	n_hat;				/* estimated speed [r/min] */
+	float	n_adapt;			/* the state of the adaptive observer alone, without the part of the alignment [r/min] */
 	float	torque_hat;			/* [Nm] */
 	float	theta_hat;			/* angle of the magnets [rad] */
 	float	psi_hat;			/* active flux [pu] */
@@ -29,7 +30,7 @@ typedef struct psm_drive_output_s {
 } psm_drive_output_t;
 #define PSM_DRIVE_OUTPUT psm_drive_output_t
 
-/* data: the 7 values of psm_data_t; inverter: the 14 values of psm_inverter_t; settings: the 34 values of psm_settings_t; all in the
+/* data: the 7 values of psm_data_t; inverter: the 14 values of psm_inverter_t; settings: the 38 values of psm_settings_t; all in the
  * order of the structure */
 PSM_DRIVE_OUTPUT psm_drive_process_simulink(unsigned char reset, unsigned char run, float n_ref, float i_u, float i_v, float i_w,
 		float u_dc, const float *data, const float *inverter, const float *settings);

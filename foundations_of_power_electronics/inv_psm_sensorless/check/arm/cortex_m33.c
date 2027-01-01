@@ -8,7 +8,7 @@
  *   other <samples with another state>
  *   duty <largest difference of a duty cycle in 1e-9>
  *   count <state> <samples> <mean> <largest>         instructions of psm_drive_process(); the state is that before the call
- *   size <bytes of PSM_DRIVE>
+ *   size <bytes of PSM_DRIVE> <of its part BEMF_OBSV_IPM>
  */
 #include <stdint.h>
 
@@ -135,6 +135,7 @@ int main(void)
 		}
 	text("size");
 	number(sizeof(PSM_DRIVE));
+	number(sizeof(BEMF_OBSV_IPM));
 	text("\n");
 	return 1;
 }

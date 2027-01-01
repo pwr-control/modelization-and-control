@@ -3,7 +3,8 @@ function build_model
 %
 %   The model is in the repository: this function is only needed to change its structure by script. The library must be on the
 %   path. Power stage: blocks bridges_ssc, pmsm_uvw and propeller of the library, linked. PWM: block three_phase_pwm_modulator
-%   of the library, linked; its TRGO starts the subsystem control, where a C Caller block runs the files in ccode.
+%   of the library, linked; its TRGO starts the subsystem control, where a C Caller block runs the files in ccode and
+%   bemf_obsv_ipm.c of the library.
 
     mdl = 'inv_psm_sensorless';
     here = fileparts(mfilename('fullpath'));
@@ -83,9 +84,10 @@ function model_settings(mdl)
         'ReturnWorkspaceOutputs', 'off', 'SaveTime', 'off', 'SaveOutput', 'off', 'SignalLogging', 'off', ...
         'SimTargetLang', 'C', ...
         'Creator', 'pwr-control', 'ModifiedByFormat', 'pwr-control', ...           % not the name of the user of the computer
-        'SimCustomHeaderCode', '#include "psm_drive_simulink.h"', ...
+        'SimCustomHeaderCode', sprintf(['#include "bemf_obsv_ipm.h"\n' ...  % of the library: its folder is found on the path
+        '#include "psm_drive_simulink.h"']), ...
         'SimUserIncludeDirs', 'ccode', ...
-        'SimUserSources', strjoin(strcat('ccode/', code), newline));
+        'SimUserSources', strjoin([strcat('ccode/', code), {'bemf_obsv_ipm.c'}], newline));
 end
 
 % ======================================================================================================= subsystems
@@ -329,7 +331,7 @@ function scopes_and_log(sys)
     tag = put('built-in/Goto', sys, 'to the scopes', row(500, 270, 50, 20), 'GotoTag', 'log', 'ShowName', 'off');
     add_line(sys, [460 210; 460 270; where(tag, 'Inport', 1)]);
 
-    scope(sys, 'speed [rpm]: real, estimated, reference', 60, {'n', 'n_hat', 'n_ref'});
+    scope(sys, 'speed [rpm]: real, estimated, reference, state of psm_obsv alone', 60, {'n', 'n_hat', 'n_ref', 'n_adapt'});
     scope(sys, 'angle of the magnets [rad]: real, estimated', 150, {'theta', 'theta_hat'});
     scope(sys, 'currents [A]', 240, {'i_u', 'i_v', 'i_w'});
     scope(sys, 'torques [Nm]: machine, load', 330, {'tau_m', 'tau_load'});

@@ -45,6 +45,7 @@ static void load(const float *data, const float *inverter, const float *settings
 	s.i_max = *v++;
 	s.i_weak = *v++;
 	s.injection = (int)*v++;
+	s.observer = (int)*v++;
 	s.i_start = *v++;
 	s.t_align = *v++;
 	s.a_start = *v++;
@@ -70,6 +71,9 @@ static void load(const float *data, const float *inverter, const float *settings
 	s.w_emf = *v++;
 	s.w_follow = *v++;
 	s.w_saliency = *v++;
+	s.fb_p = *v++;
+	s.fb_comp = *v++;
+	s.w_pll = *v++;
 	s.quality = *v++;
 	s.w_min = *v++;
 	s.t_brake = *v++;
@@ -100,6 +104,7 @@ PSM_DRIVE_OUTPUT psm_drive_process_simulink(unsigned char reset, unsigned char r
 	out.fault = (float)d->fault;
 	out.n_ref = d->w_ref*d->base.n;
 	out.n_hat = d->n_hat;
+	out.n_adapt = d->state >= PSM_BRAKE && d->state <= PSM_CLOSED ? d->w_hat*d->base.n : 0.0f;
 	out.torque_hat = d->torque_hat;
 	out.theta_hat = d->obsv.theta;
 	out.psi_hat = d->state >= PSM_BRAKE && d->state <= PSM_CLOSED ? d->obsv.psi : 0.0f;
